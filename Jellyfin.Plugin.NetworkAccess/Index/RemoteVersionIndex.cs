@@ -153,6 +153,13 @@ public sealed class RemoteVersionIndex : IDisposable
             Recursive = true,
             // Versions merged by hand (MergeVersions) carry a PrimaryVersionId.
             IncludeAlternateVersions = true,
+            // Local versions ("Movie - 1080p.mkv" next to "Movie - 2160p.mkv") are linked to their primary through
+            // OwnerId and dropped from general queries unless this is set. Without it the index only sees the 4K
+            // primary and hides a movie that also has a 1080p version.
+            IncludeOwnedItems = true,
+            // Defaults to true: the core would return one row per presentation key. Every version needs its own
+            // row here, as in the core's own queries that want all versions.
+            GroupByPresentationUniqueKey = false,
             DtoOptions = new DtoOptions(false),
         }).OfType<Video>().ToList();
 

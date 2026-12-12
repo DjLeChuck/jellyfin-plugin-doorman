@@ -88,7 +88,12 @@ namespace MediaBrowser.Controller.Entities
         public static MediaBrowser.Controller.Persistence.IItemRepository ItemRepository { get; set; }
         public static MediaBrowser.Controller.Library.IMediaSourceManager MediaSourceManager { get; set; }
     }
-    public class Video : BaseItem { public Guid? PrimaryVersionId { get; set; } }
+    public class Video : BaseItem
+    {
+        public Guid? PrimaryVersionId { get; set; }
+
+        public Guid? OwnerId { get; set; }
+    }
     public class BoxSet : BaseItem { }
 #nullable restore
 
@@ -102,6 +107,8 @@ namespace MediaBrowser.Controller.Entities
         public bool? IsVirtualItem { get; set; }
         public MediaBrowser.Controller.Dto.DtoOptions DtoOptions { get; set; } = new();
         public bool IncludeAlternateVersions { get; set; }
+        public bool IncludeOwnedItems { get; set; }
+        public bool GroupByPresentationUniqueKey { get; set; } = true;
         public Jellyfin.Data.Enums.BaseItemKind[] IncludeItemTypes { get; set; } = [];
     }
 }

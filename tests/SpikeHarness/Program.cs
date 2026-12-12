@@ -50,7 +50,9 @@ var folderA = G(); var folderB = G();
 var mergedPrimary4K = new Video { Id = G(), Width = 3840, Height = 2160, ParentId = folderA };
 var mergedAlt1080 = new Video { Id = G(), Width = 1920, Height = 1080, PrimaryVersionId = mergedPrimary4K.Id, ParentId = folderA };
 var localPair4K = new Video { Id = G(), Width = 3840, Height = 2160, ParentId = folderA };
-var localPairAlt4K = new Video { Id = G(), Width = 4096, Height = 1716, PrimaryVersionId = localPair4K.Id, ParentId = folderA };
+var localPairAlt4K = new Video { Id = G(), Width = 4096, Height = 1716, PrimaryVersionId = localPair4K.Id, OwnerId = localPair4K.Id, ParentId = folderA };
+var localMixed4K = new Video { Id = G(), Width = 3840, Height = 2160, ParentId = folderA };
+var localMixedAlt1080 = new Video { Id = G(), Width = 1920, Height = 1080, PrimaryVersionId = localMixed4K.Id, OwnerId = localMixed4K.Id, ParentId = folderA };
 var crossLibPrimary = new Video { Id = G(), Width = 3840, Height = 2160, ParentId = folderA };
 var crossLibAlt = new Video { Id = G(), Width = 3840, Height = 2160, PrimaryVersionId = crossLibPrimary.Id, ParentId = folderB };
 var series4K = G(); var season4K = G();
@@ -60,7 +62,7 @@ var seriesMixed = G(); var seasonMixed = G();
 var ep3 = new Episode { Id = G(), Width = 3840, Height = 2160, SeriesId = seriesMixed, SeasonId = seasonMixed };
 var ep4 = new Episode { Id = G(), Width = 1280, Height = 720, SeriesId = seriesMixed, SeasonId = seasonMixed };
 
-var videos = new List<Video> { uhdOnly, scope4K, hdOnly, unknown, mergedPrimary4K, mergedAlt1080, localPair4K, localPairAlt4K, crossLibPrimary, crossLibAlt, ep1, ep2, ep3, ep4 };
+var videos = new List<Video> { uhdOnly, scope4K, hdOnly, unknown, mergedPrimary4K, mergedAlt1080, localPair4K, localPairAlt4K, localMixed4K, localMixedAlt1080, crossLibPrimary, crossLibAlt, ep1, ep2, ep3, ep4 };
 var collection4K = G(); var collectionMixed = G(); var collectionEmpty = G(); var collectionWithSeries = G();
 var collections = new Dictionary<Guid, IReadOnlyList<Guid>>
 {
@@ -76,6 +78,7 @@ Check("index: 3840x1600 counted as 4K", snapshot.HiddenItemIds.Contains(scope4K.
 Check("index: 1080p movie visible", !snapshot.HiddenItemIds.Contains(hdOnly.Id) && !snapshot.BlockedVersionIds.Contains(hdOnly.Id));
 Check("index: unknown dimensions allowed", !snapshot.HiddenItemIds.Contains(unknown.Id));
 Check("index: 4K+1080p movie visible", !snapshot.HiddenItemIds.Contains(mergedPrimary4K.Id) && !snapshot.HiddenItemIds.Contains(mergedAlt1080.Id));
+Check("index: local 1080p version (OwnerId) under a 4K primary: movie visible", !snapshot.HiddenItemIds.Contains(localMixed4K.Id) && snapshot.BlockedVersionIds.Contains(localMixed4K.Id) && !snapshot.BlockedVersionIds.Contains(localMixedAlt1080.Id));
 Check("index: its 4K version blocked, not the 1080p", snapshot.BlockedVersionIds.Contains(mergedPrimary4K.Id) && !snapshot.BlockedVersionIds.Contains(mergedAlt1080.Id));
 Check("index: all-4K series and season hidden", snapshot.HiddenItemIds.Contains(series4K) && snapshot.HiddenItemIds.Contains(season4K));
 Check("index: mixed series visible, 4K episode hidden", !snapshot.HiddenItemIds.Contains(seriesMixed) && !snapshot.HiddenItemIds.Contains(seasonMixed) && snapshot.HiddenItemIds.Contains(ep3.Id));
@@ -305,7 +308,17 @@ internal sealed class FakeLibraryManager : ILibraryManager
     public event EventHandler<ItemChangeEventArgs>? ItemRemoved;
 
     public IReadOnlyList<BaseItem> GetItemList(InternalItemsQuery query)
-        => query.IncludeItemTypes.Contains(Jellyfin.Data.Enums.BaseItemKind.BoxSet) ? _boxSets : _videos;
+    {
+        if (query.IncludeItemTypes.Contains(Jellyfin.Data.Enums.BaseItemKind.BoxSet))
+        {
+            return _boxSets;
+        }
+
+        var videos = query.IncludeOwnedItems ? _videos : _videos.Where(v => v.OwnerId is null).ToList();
+        return query.GroupByPresentationUniqueKey
+            ? videos.GroupBy(v => v.PrimaryVersionId ?? v.Id).Select(g => (BaseItem)g.First()).ToList()
+            : videos;
+    }
 }
 
 internal sealed class FakeLinkedChildren(Dictionary<Guid, IReadOnlyList<Guid>> map) : ILinkedChildrenService
