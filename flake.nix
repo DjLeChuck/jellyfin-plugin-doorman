@@ -25,6 +25,9 @@
               pkgs.python3
               pkgs.curl
               pkgs.jq
+              pkgs.jellyfin
+              pkgs.jellyfin-ffmpeg
+              pkgs.sqlite
             ];
 
             DOTNET_CLI_TELEMETRY_OPTOUT = "1";
