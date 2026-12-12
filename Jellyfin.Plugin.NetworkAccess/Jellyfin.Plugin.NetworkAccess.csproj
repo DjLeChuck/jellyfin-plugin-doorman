@@ -18,6 +18,9 @@
     <PackageReference Include="Jellyfin.Common" Version="12.4.0" ExcludeAssets="runtime" />
     <PackageReference Include="Jellyfin.Controller" Version="12.4.0" ExcludeAssets="runtime" />
     <PackageReference Include="Jellyfin.Model" Version="12.4.0" ExcludeAssets="runtime" />
+    <PackageReference Include="Jellyfin.Database.Implementations" Version="12.4.0" ExcludeAssets="runtime" />
+    <!-- Keep in step with the EF Core version of the targeted server (10.0.14 in Jellyfin 12.4). -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.14" ExcludeAssets="runtime" />
   </ItemGroup>
 
   <ItemGroup>

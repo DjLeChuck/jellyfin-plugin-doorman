@@ -29,6 +29,9 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
             serviceCollection,
             (sp, inner) => ItemRepositoryInterceptor.Wrap(inner, sp.GetRequiredService<NetworkZoneResolver>(), sp.GetRequiredService<RemoteVersionIndex>()));
 
+        // Lifts SQLite's 32766-parameter limit: see DatabaseOptionsConfiguration.
+        DatabaseOptionsConfiguration.Register(serviceCollection);
+
         Decorate<IItemQueryHelpers>(
             serviceCollection,
             (sp, inner) => ItemQueryHelpersInterceptor.Wrap(inner, sp.GetRequiredService<NetworkZoneResolver>(), sp.GetRequiredService<RemoteVersionIndex>()));

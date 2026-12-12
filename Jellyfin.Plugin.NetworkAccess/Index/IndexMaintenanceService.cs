@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Jellyfin.Plugin.NetworkAccess.Diagnostics;
+using Jellyfin.Plugin.NetworkAccess.Infrastructure;
 using Jellyfin.Plugin.NetworkAccess.Interception;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
@@ -91,6 +92,11 @@ public sealed class IndexMaintenanceService : IHostedService, IDisposable
         Check("IItemRepository (DI)", _serviceProvider.GetService<IItemRepository>() is ItemRepositoryInterceptor);
         Check("IItemQueryHelpers (DI)", _serviceProvider.GetService<IItemQueryHelpers>() is ItemQueryHelpersInterceptor);
         Check("IMediaSourceManager (DI)", _serviceProvider.GetService<IMediaSourceManager>() is MediaSourceManagerInterceptor);
+        if (!DatabaseOptionsConfiguration.JsonCollectionsApplied)
+        {
+            DecorationStatus.Report("EF Core collection mode", "JSON mode not applied: more than ~32000 hidden items would make remote requests fail");
+        }
+
         // BaseItem keeps its own static references: they must point at the decorators too.
         Check("BaseItem.ItemRepository", BaseItem.ItemRepository is ItemRepositoryInterceptor);
         Check("BaseItem.MediaSourceManager", BaseItem.MediaSourceManager is MediaSourceManagerInterceptor);
