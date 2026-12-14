@@ -5,8 +5,8 @@ Guidance for AI coding agents working in this repository. See `README.md` for wh
 ## Project
 
 Jellyfin 12.4 plugin (C#, .NET 10) that hides media versions depending on the client's network zone and user.
-Zones and rules are in place with resolution and libraries as criteria; HDR/Dolby Vision, tags and the
-configuration page are still to come. Only videos are in scope. The goal is a robust, shareable plugin.
+Zones and rules are in place with resolution and libraries as criteria; HDR/Dolby Vision and tags
+are still to come. Only videos are in scope. The goal is a robust, shareable plugin.
 
 ## Environment
 
@@ -36,6 +36,8 @@ lives in `.dev/` (git-ignored). Stop only the processes you started.
 Jellyfin.Plugin.NetworkAccess/
   Plugin.cs, PluginServiceRegistrator.cs   entry point, DI registration, ABI check
   Configuration/   PluginConfiguration, NetworkZone, RestrictionRule
+  Api/             NetworkAccessController: status, zone checks and preview, administrators only
+  Web/             configPage.html + configPage.js, embedded resources
   Zones/           NetworkZoneResolver: which zone is this request from?
   Policy/          RuleSelector (which rules apply), AccessPolicy (what this request may not see)
   Index/           RestrictionIndex + IndexSnapshot, IndexMaintenanceService, RebuildIndexPostScanTask
@@ -65,6 +67,9 @@ tests/
   (streams are anonymous in Jellyfin). Images only get the rules without user exceptions.
 - **One snapshot per profile** (set of applicable rules), returned as the same instance: the helpers decorator
   recognizes an exclusion list by reference. Ask `AccessPolicy`, never the index directly.
+- **The configuration page builds HTML from user-controlled names** (users, libraries, rules): escape them. A saved
+  id or zone that no longer exists stays listed, so that saving does not silently drop it. Its texts live in the
+  `strings` table of `configPage.js`: add every new one in both `en` and `fr`.
 - **Configuration uses arrays**: `XmlSerializer` appends to an initialized list and cannot write a dictionary.
 - **`RestrictionIndex` resolves `ILibraryManager` lazily through `IServiceProvider`.** Injecting it directly creates
   a cycle: IItemRepository decorator -> index -> ILibraryManager -> IItemRepository. The tests check this.

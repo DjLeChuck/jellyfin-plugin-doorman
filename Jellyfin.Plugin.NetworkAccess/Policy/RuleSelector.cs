@@ -44,16 +44,11 @@ public static class RuleSelector
 
         var problems = new List<string>();
         var known = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { NetworkZone.Lan, NetworkZone.Remote };
-        foreach (var zone in configuration.Zones)
+        known.UnionWith(configuration.Zones.Select(z => z.Name));
+        foreach (var issue in ZoneValidator.Validate(configuration.Zones))
         {
-            if (string.IsNullOrWhiteSpace(zone.Name) || !known.Add(zone.Name))
-            {
-                problems.Add($"zone '{zone.Name}' has an empty, reserved or duplicate name");
-            }
-
-            problems.AddRange(zone.Subnets
-                .Where(s => !NetworkZoneResolver.TryParseSubnet(s, out _))
-                .Select(s => $"zone '{zone.Name}': invalid subnet '{s}', ignored"));
+            var detail = issue.Value is null ? string.Empty : $" '{issue.Value}'";
+            problems.Add($"zone '{configuration.Zones[issue.Zone].Name}': {issue.Kind}{detail}");
         }
 
         foreach (var rule in configuration.Rules.Where(r => r.Enabled))

@@ -32,6 +32,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Web\configPage.html" />
+    <EmbeddedResource Include="Web\configPage.js" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="Jellyfin.Plugin.NetworkAccess.Tests" />
   </ItemGroup>
 

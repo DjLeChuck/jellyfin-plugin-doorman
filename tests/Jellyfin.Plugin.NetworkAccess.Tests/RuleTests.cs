@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Xml.Serialization;
 using Jellyfin.Plugin.NetworkAccess.Configuration;
@@ -79,6 +80,24 @@ public class RuleTests
 
         Assert.Equal(4, problems.Count);
         Assert.Empty(RuleSelector.Validate(new PluginConfiguration()));
+    }
+
+    [Fact]
+    public void ZoneMistakesArePointedOut()
+    {
+        NetworkZone[] zones =
+        [
+            new() { Name = "VPN", Subnets = ["100.64.0.0/10", "203.0.113.7"] },
+            new() { Name = "vpn", Subnets = ["300.1.1.1"] },
+            new() { Name = "remote", Subnets = ["fd00::/8"] },
+            new() { Name = " " },
+        ];
+
+        var issues = ZoneValidator.Validate(zones).Select(i => (i.Zone, i.Kind, i.Value));
+
+        Assert.Equal(
+            [(1, "DuplicateName", "vpn"), (1, "InvalidSubnet", "300.1.1.1"), (2, "ReservedName", "remote"), (3, "EmptyName", null), (3, "NoSubnet", null)],
+            issues);
     }
 
     [Fact]

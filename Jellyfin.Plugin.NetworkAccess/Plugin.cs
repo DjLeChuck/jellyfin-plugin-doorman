@@ -1,12 +1,14 @@
 using System;
+using System.Collections.Generic;
 using Jellyfin.Plugin.NetworkAccess.Configuration;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Common.Plugins;
+using MediaBrowser.Model.Plugins;
 using MediaBrowser.Model.Serialization;
 
 namespace Jellyfin.Plugin.NetworkAccess;
 
-public class Plugin : BasePlugin<PluginConfiguration>
+public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
 {
     public Plugin(IApplicationPaths applicationPaths, IXmlSerializer xmlSerializer)
         : base(applicationPaths, xmlSerializer)
@@ -23,4 +25,14 @@ public class Plugin : BasePlugin<PluginConfiguration>
     public override string Description => "Hide media versions depending on the client's network zone and user.";
 
     internal static PluginConfiguration CurrentConfiguration => Instance?.Configuration ?? new PluginConfiguration();
+
+    public IEnumerable<PluginPageInfo> GetPages()
+    {
+        var folder = $"{GetType().Namespace}.Web";
+        return
+        [
+            new PluginPageInfo { Name = "NetworkAccess", DisplayName = Name, EmbeddedResourcePath = $"{folder}.configPage.html" },
+            new PluginPageInfo { Name = "NetworkAccessJs", EmbeddedResourcePath = $"{folder}.configPage.js" },
+        ];
+    }
 }

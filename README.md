@@ -3,8 +3,8 @@
 A Jellyfin 12.4 plugin that restricts what clients can see and play, depending on their network zone
 and user.
 
-> **Status: in development (v0.1.0.0).** Rules can use the resolution and the library, there is no
-> configuration page yet, and nothing is published. The plugin is about videos: other media are not handled.
+> **Status: in development (v0.1.0.0).** Rules can use the resolution and the library, and nothing is
+> published yet. The plugin is about videos: other media are not handled.
 
 ## What it does
 
@@ -102,7 +102,12 @@ invalid subnet) are logged as errors.
 
 ## Configuration
 
-There is no UI yet. Settings are stored in the plugin XML file
+Open *Dashboard > Plugins > Network Access*. The page edits zones and rules, reports whether every hook is in
+place and which zone you are connected from, and previews what a given user cannot see from a zone, according
+to the saved rules. Changes apply without a restart. The page is in English or French, following the display
+language of the user; diagnostic messages from the server stay in English.
+
+Settings are stored in the plugin XML file
 (`plugins/configurations/Jellyfin.Plugin.NetworkAccess.xml`), or set through
 `POST /Plugins/3f6c1d2a-8b4e-4c7a-9e51-6d2b7a9c4e10/Configuration`.
 
@@ -205,14 +210,13 @@ dotnet test
 
 ## Roadmap
 
-HDR/Dolby Vision and tags as rule criteria; a configuration page with a diagnostic and a
-preview of what a client sees; CI, a `manifest.json` repository and a license.
+HDR/Dolby Vision and tags as rule criteria; CI, a `manifest.json` repository and a license.
 
 ## Layout
 
 ```
 Jellyfin.Plugin.NetworkAccess/   the plugin
-  Configuration/  Diagnostics/  Filters/  Index/  Infrastructure/  Interception/  Policy/  Zones/
+  Api/  Configuration/  Diagnostics/  Filters/  Index/  Infrastructure/  Interception/  Policy/  Web/  Zones/
 tests/                            unit tests, e2e and local environment scripts
 flake.nix                         dev shell
 ```
