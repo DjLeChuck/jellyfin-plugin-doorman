@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Doorman</title>
+</head>
+<body>
+<div id="DoormanPage" data-role="page" class="page type-interior pluginConfigurationPage"
+     data-require="emby-input,emby-button,emby-checkbox,emby-select" data-controller="__plugin/DoormanJs">
+    <div data-role="content">
+        <div class="content-primary">
+            <h2 class="sectionTitle">Doorman</h2>
+            <p data-i18n="intro"></p>
+
+            <h3 data-i18n="status"></h3>
+            <div class="dm-status"></div>
+
+            <form class="dm-form">
+                <h3 data-i18n="general"></h3>
+                <label class="checkboxContainer">
+                    <input is="emby-checkbox" type="checkbox" class="dm-enabled">
+                    <span data-i18n="enabledAll"></span>
+                </label>
+                <label class="checkboxContainer">
+                    <input is="emby-checkbox" type="checkbox" class="dm-emptyParents">
+                    <span data-i18n="emptyParents"></span>
+                </label>
+
+                <h3 data-i18n="zones"></h3>
+                <p data-i18n="zonesHelp"></p>
+                <div class="dm-zones"></div>
+                <button is="emby-button" type="button" class="raised dm-addZone"><span data-i18n="addZone"></span></button>
+
+                <h3 data-i18n="rules"></h3>
+                <div class="dm-rules"></div>
+                <button is="emby-button" type="button" class="raised dm-addRule"><span data-i18n="addRule"></span></button>
+
+                <div style="margin-top: 2em">
+                    <button is="emby-button" type="submit" class="raised button-submit block"><span data-i18n="save"></span></button>
+                </div>
+            </form>
+
+            <div style="max-width: 54em">
+                <h3 data-i18n="preview"></h3>
+                <p data-i18n="previewHelp"></p>
+                <div class="selectContainer">
+                    <select is="emby-select" class="dm-previewZone" data-i18n-label="zone" label="Zone"></select>
+                </div>
+                <div class="selectContainer">
+                    <select is="emby-select" class="dm-previewUser" data-i18n-label="user" label="User"></select>
+                </div>
+                <button is="emby-button" type="button" class="raised dm-preview"><span data-i18n="preview"></span></button>
+                <div class="dm-previewResult"></div>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,16 @@
+name: "Doorman"
+guid: "3f6c1d2a-8b4e-4c7a-9e51-6d2b7a9c4e10"
+version: "0.1.0.0"
+targetAbi: "12.4.0.0"
+framework: "net10.0"
+overview: "Hide media versions depending on the client's network zone and user."
+description: >
+  Rules per network zone and user. Clients do not see items whose every version is blocked, and only
+  get the allowed versions of the others. By default, no 4K outside the local network.
+  Filtering happens in the library queries, so paging and counts stay right.
+category: "General"
+owner: "DjLeChuck"
+artifacts:
+- "Jellyfin.Plugin.Doorman.dll"
+changelog: >
+  Spike.

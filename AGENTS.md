@@ -33,10 +33,10 @@ lives in `.dev/` (git-ignored). Stop only the processes you started.
 ## Layout
 
 ```
-Jellyfin.Plugin.NetworkAccess/
+Jellyfin.Plugin.Doorman/
   Plugin.cs, PluginServiceRegistrator.cs   entry point, DI registration, ABI check
   Configuration/   PluginConfiguration, NetworkZone, RestrictionRule
-  Api/             NetworkAccessController: status, zone checks and preview, administrators only
+  Api/             DoormanController: status, zone checks and preview, administrators only
   Web/             configPage.html + configPage.js, embedded resources
   Zones/           NetworkZoneResolver: which zone is this request from?
   Policy/          RuleSelector (which rules apply), AccessPolicy (what this request may not see)
@@ -47,7 +47,7 @@ Jellyfin.Plugin.NetworkAccess/
                    ExpressionReferenceFinder
   Diagnostics/     Log (source-generated), DecorationStatus (self-diagnostic)
 tests/
-  Jellyfin.Plugin.NetworkAccess.Tests/     xUnit + NSubstitute
+  Jellyfin.Plugin.Doorman.Tests/     xUnit + NSubstitute
   local/*.sh, e2e.sh, bench_sqlite.py
 ```
 

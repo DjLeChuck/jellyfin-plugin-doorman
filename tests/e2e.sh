@@ -11,7 +11,7 @@ for v in "${required[@]}"; do
     fi
 done
 
-client='MediaBrowser Client="na-e2e", Device="cli", DeviceId="na-e2e", Version="0.1"'
+client='MediaBrowser Client="dm-e2e", Device="cli", DeviceId="dm-e2e", Version="0.1"'
 token=${JF_TOKEN:-}
 if [[ -z "$token" ]]; then
     token=$(curl -s -X POST "$JF_URL/Users/AuthenticateByName" \

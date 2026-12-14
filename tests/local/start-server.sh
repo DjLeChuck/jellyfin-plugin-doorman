@@ -3,16 +3,16 @@ set -euo pipefail
 
 root=$(git rev-parse --show-toplevel)
 srv=$root/.dev/server
-plugin=$root/Jellyfin.Plugin.NetworkAccess/bin/Release/net10.0/Jellyfin.Plugin.NetworkAccess.dll
+plugin=$root/Jellyfin.Plugin.Doorman/bin/Release/net10.0/Jellyfin.Plugin.Doorman.dll
 if [[ ! -f "$plugin" ]]; then
-    echo "Plugin not built: run 'dotnet build -c Release' in Jellyfin.Plugin.NetworkAccess" >&2
+    echo "Plugin not built: run 'dotnet build -c Release' in Jellyfin.Plugin.Doorman" >&2
     exit 1
 fi
 
-dest=$srv/data/plugins/NetworkAccess_0.1.0.0
+dest=$srv/data/plugins/Doorman_0.1.0.0
 mkdir -p "$srv/data/plugins" "$srv/config" "$srv/cache" "$srv/log"
 # Drop any previous version folder: Jellyfin would load both.
-find "$srv/data/plugins" -maxdepth 1 -name 'NetworkAccess_*' -exec rm -rf {} +
+find "$srv/data/plugins" -maxdepth 1 -name 'Doorman_*' -exec rm -rf {} +
 mkdir -p "$dest"
 cp "$plugin" "$dest/"
 

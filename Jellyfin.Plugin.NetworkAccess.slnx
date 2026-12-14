@@ -1,4 +1,0 @@
-<Solution>
-  <Project Path="Jellyfin.Plugin.NetworkAccess/Jellyfin.Plugin.NetworkAccess.csproj" />
-  <Project Path="tests/Jellyfin.Plugin.NetworkAccess.Tests/Jellyfin.Plugin.NetworkAccess.Tests.csproj" />
-</Solution>

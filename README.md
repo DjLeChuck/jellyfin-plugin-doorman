@@ -1,11 +1,13 @@
-# Jellyfin Network Access
+# Jellyfin Doorman
+
+<img src="images/logo.svg" alt="" width="128">
 
 A Jellyfin 12.4 plugin that restricts what clients can see and play, depending on their network zone
 and user.
 
 > **Status: in development (v0.1.0.0).** Rules can use the resolution, the video range (HDR, Dolby Vision) and
-> the library, and nothing is
-> published yet. The plugin is about videos: other media are not handled.
+> the library, and nothing is published yet. The
+> plugin is about videos: other media are not handled.
 
 ## What it does
 
@@ -72,7 +74,7 @@ The filtering happens in the library queries, not in the JSON responses, so pagi
 
 The index is rebuilt after every library scan and 30 s after the last item change. A request
 arriving before the first build waits for it (fail-closed). About 15 s after startup the plugin
-checks that every hook is in place and logs either `Network Access: all hooks in place` or an explicit error.
+checks that every hook is in place and logs either `Doorman: all hooks in place` or an explicit error.
 
 ## Requirements
 
@@ -99,17 +101,17 @@ Without Nix, install the .NET 10 SDK and run the same commands. The build treats
 Copy the DLL into the Jellyfin plugin folder, then restart the server:
 
 ```sh
-dest=/path/to/jellyfin/data/plugins/NetworkAccess_0.1.0.0
+dest=/path/to/jellyfin/data/plugins/Doorman_0.1.0.0
 mkdir -p "$dest"
-cp Jellyfin.Plugin.NetworkAccess/bin/Release/net10.0/Jellyfin.Plugin.NetworkAccess.dll "$dest/"
+cp Jellyfin.Plugin.Doorman/bin/Release/net10.0/Jellyfin.Plugin.Doorman.dll "$dest/"
 ```
 
 Check the logs for:
 
 ```
-Network Access: all hooks in place
-Network Access index built in ... ms: N videos
-Network Access profile [rule names]: X blocked versions, Y hidden items, Z ids sent to SQL
+Doorman: all hooks in place
+Doorman index built in ... ms: N videos
+Doorman profile [rule names]: X blocked versions, Y hidden items, Z ids sent to SQL
 ```
 
 The second line appears on the first request the rules apply to. Configuration mistakes (unknown zone,
@@ -117,13 +119,13 @@ invalid subnet) are logged as errors.
 
 ## Configuration
 
-Open *Dashboard > Plugins > Network Access*. The page edits zones and rules, reports whether every hook is in
+Open *Dashboard > Plugins > Doorman*. The page edits zones and rules, reports whether every hook is in
 place and which zone you are connected from, and previews what a given user cannot see from a zone, according
 to the saved rules. Changes apply without a restart. The page is in English or French, following the display
 language of the user; diagnostic messages from the server stay in English.
 
 Settings are stored in the plugin XML file
-(`plugins/configurations/Jellyfin.Plugin.NetworkAccess.xml`), or set through
+(`plugins/configurations/Jellyfin.Plugin.Doorman.xml`), or set through
 `POST /Plugins/3f6c1d2a-8b4e-4c7a-9e51-6d2b7a9c4e10/Configuration`.
 
 | Setting | Default | Meaning |
@@ -213,7 +215,7 @@ behaviour with tens of thousands of hidden items.
 
 ### Unit tests
 
-`tests/Jellyfin.Plugin.NetworkAccess.Tests` (xUnit, against the real Jellyfin packages) covers the index,
+`tests/Jellyfin.Plugin.Doorman.Tests` (xUnit, against the real Jellyfin packages) covers the index,
 the rules and zones, the decorators, the guard filter and the DI wiring:
 
 ```sh
@@ -243,7 +245,8 @@ Tags as a rule criterion; CI, a `manifest.json` repository and a license.
 ## Layout
 
 ```
-Jellyfin.Plugin.NetworkAccess/   the plugin
+Jellyfin.Plugin.Doorman/   the plugin
+images/                    logo (SVG and 512 px PNG)
   Api/  Configuration/  Diagnostics/  Filters/  Index/  Infrastructure/  Interception/  Policy/  Web/  Zones/
 tests/                            unit tests, e2e and local environment scripts
 flake.nix                         dev shell

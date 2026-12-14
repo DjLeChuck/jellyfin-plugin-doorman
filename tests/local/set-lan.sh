@@ -7,7 +7,7 @@ set -euo pipefail
 base=http://127.0.0.1:8096
 user=${JF_USER:-test}
 pass=${JF_PASS:-test-pass-1}
-client='MediaBrowser Client="na-lan", Device="cli", DeviceId="na-lan", Version="0.1"'
+client='MediaBrowser Client="dm-lan", Device="cli", DeviceId="dm-lan", Version="0.1"'
 
 case "${1:-}" in
     bogus) subnets='["10.255.255.0/24"]' ;;

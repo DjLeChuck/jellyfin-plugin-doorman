@@ -1,5 +1,5 @@
 {
-  description = "Jellyfin plugin Network Access - development environment";
+  description = "Jellyfin plugin Doorman - development environment";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 

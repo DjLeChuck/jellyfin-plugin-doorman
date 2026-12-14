@@ -5,7 +5,7 @@ root=$(git rev-parse --show-toplevel)
 JF_URL=${JF_URL:-http://127.0.0.1:8096}
 user='test'
 pass=test-pass-1
-client='MediaBrowser Client="na-provision", Device="cli", DeviceId="na-provision", Version="0.1"'
+client='MediaBrowser Client="dm-provision", Device="cli", DeviceId="dm-provision", Version="0.1"'
 json='Content-Type: application/json'
 
 if [[ $(curl -s "$JF_URL/System/Info/Public" | jq -r .StartupWizardCompleted) == false ]]; then
