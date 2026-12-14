@@ -6,6 +6,7 @@ using System.Globalization;
 using System.Linq;
 using System.Threading;
 using Jellyfin.Data.Enums;
+using Jellyfin.Database.Implementations;
 using Jellyfin.Plugin.NetworkAccess.Configuration;
 using Jellyfin.Plugin.NetworkAccess.Diagnostics;
 using Jellyfin.Plugin.NetworkAccess.Policy;
@@ -13,6 +14,7 @@ using MediaBrowser.Controller.Dto;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Persistence;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -92,16 +94,20 @@ public sealed class RestrictionIndex : IDisposable
 
     public void Dispose() => _debounceTimer.Dispose();
 
-    // A dimension of 0 means unknown (not probed yet): the version stays allowed.
+    // A dimension of 0 or a null range means unknown (not probed yet): the version stays allowed.
     internal static bool IsBlocked(VideoFacts video, IReadOnlyList<RestrictionRule> rules)
         => rules.Any(r => (r.Libraries.Length == 0 || r.Libraries.Any(video.Libraries.Contains))
             && (HidesLibraries(r)
                 || (r.MinWidth > 0 && video.Width >= r.MinWidth)
-                || (r.MinHeight > 0 && video.Height >= r.MinHeight)));
+                || (r.MinHeight > 0 && video.Height >= r.MinHeight)
+                || (video.Range is { } range && r.VideoRanges.Contains(range))));
 
     // A rule naming libraries without any criterion on versions hides them whole.
     internal static bool HidesLibraries(RestrictionRule rule)
-        => rule.Libraries.Length > 0 && rule.MinWidth <= 0 && rule.MinHeight <= 0;
+        => rule.Libraries.Length > 0 && !HasVersionCriterion(rule);
+
+    internal static bool HasVersionCriterion(RestrictionRule rule)
+        => rule.MinWidth > 0 || rule.MinHeight > 0 || rule.VideoRanges.Length > 0;
 
     internal static IndexSnapshot Compute(
         IReadOnlyCollection<VideoFacts> videos,
@@ -233,6 +239,12 @@ public sealed class RestrictionIndex : IDisposable
             .Select(v => videoLibraries.TryGetValue(v.Id, out var libraries) ? v with { Libraries = libraries } : v)
             .ToList();
 
+        if (configuration.Rules.Any(r => r.Enabled && r.VideoRanges.Length > 0))
+        {
+            var ranges = ReadVideoRanges();
+            videos = videos.Select(v => ranges.TryGetValue(v.Id, out var range) ? v with { Range = range } : v).ToList();
+        }
+
         var collections = new Dictionary<Guid, IReadOnlyList<Guid>>();
         if (configuration.HideEmptyParents)
         {
@@ -252,6 +264,12 @@ public sealed class RestrictionIndex : IDisposable
         }
 
         return new IndexData(videos, collections, libraryFolders, configuration);
+    }
+
+    private Dictionary<Guid, VideoRangeCategory> ReadVideoRanges()
+    {
+        using var context = _serviceProvider.GetRequiredService<IDbContextFactory<JellyfinDbContext>>().CreateDbContext();
+        return VideoRanges.Read(context.MediaStreamInfos.AsNoTracking());
     }
 
     // For each library named by a rule: its physical folders, and the videos they hold.

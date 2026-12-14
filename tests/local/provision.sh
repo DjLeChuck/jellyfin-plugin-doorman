@@ -38,13 +38,11 @@ if ! curl -s -H "$h" "$JF_URL/Library/VirtualFolders" | jq -e 'any(.[]; .Name ==
 fi
 
 curl -s -o /dev/null -X POST -H "$h" "$JF_URL/Library/Refresh"
-# Wait for the scan: 5 movie files, 3 episodes and 2 home videos are expected.
+# Wait for the scan to be over.
 for _ in $(seq 60); do
-    n=$(curl -s -H "$h" "$JF_URL/Items?Recursive=true&IncludeItemTypes=Movie,Episode,Video&Limit=0" | jq .TotalRecordCount)
-    if [[ "$n" =~ ^[0-9]+$ ]] && ((n >= 10)); then
-        break
-    fi
     sleep 2
+    state=$(curl -s -H "$h" "$JF_URL/ScheduledTasks" | jq -r '.[] | select(.Key == "RefreshLibrary") | .State')
+    [[ "$state" != Idle ]] || break
 done
 
 find_id() {
@@ -57,15 +55,28 @@ uhd_source() {
         jq -r '[.MediaSources[] | select(.MediaStreams[]? | select(.Type == "Video" and .Width >= 3800))][0].Id'
 }
 
+# By folder: the metadata provider may rename a title.
+find_path() {
+    curl -s -H "$h" "$JF_URL/Items?Recursive=true&IncludeItemTypes=Movie&Fields=Path" |
+        jq -r --arg dir "/movies/$1/" '[.Items[] | select(.Path | contains($dir))][0].Id'
+}
+
+dv_mixed=$(find_path "Lantern (2023)")
+dv_source=$(curl -s -H "$h" "$JF_URL/Items/$dv_mixed" |
+    jq -r '[.MediaSources[] | select(.MediaStreams[]? | select(.Type == "Video" and (.VideoRangeType | startswith("DOVI"))))][0].Id')
+
 mixed=$(find_id Chimera)
 private=$(curl -s -H "$h" "$JF_URL/Library/VirtualFolders" | jq -r '.[] | select(.Name == "Private") | .ItemId')
 hidden=$(curl -s -H "$h" "$JF_URL/Items?Recursive=true&ParentId=$private&IncludeItemTypes=Video" | jq -r '.Items[] | select(.Name == "Marmalade") | .Id')
 
-# Add the library rule next to the default one.
+# Add the library and range rules next to the default one.
 plugin=$JF_URL/Plugins/3f6c1d2a-8b4e-4c7a-9e51-6d2b7a9c4e10/Configuration
 curl -s -H "$h" "$plugin" |
-    jq --arg lib "$private" '.Rules |= (map(select(.Name != "Private stays home")) + [{Name: "Private stays home", Enabled: true,
-        Zones: ["Remote"], UserMode: "AllExcept", Users: [], Libraries: [$lib], MinWidth: 0, MinHeight: 0}])' |
+    jq --arg lib "$private" 'def rule(name): {Name: name, Enabled: true, Zones: ["Remote"], UserMode: "AllExcept",
+            Users: [], Libraries: [], MinWidth: 0, MinHeight: 0, VideoRanges: []};
+        .Rules |= (map(select(.Name != "Private stays home" and .Name != "No Dolby Vision away from home")) + [
+            rule("Private stays home") + {Libraries: [$lib]},
+            rule("No Dolby Vision away from home") + {VideoRanges: ["DolbyVision", "DolbyVisionWithFallback"]}])' |
     curl -sf -o /dev/null -X POST -H "$h" -H "$json" -d @- "$plugin"
 
 echo "export JF_URL=$JF_URL"
@@ -75,6 +86,10 @@ echo "export UHD_ONLY=$(find_id Sapphire)"
 echo "export MIXED=$mixed"
 echo "export MIXED_4K=$(uhd_source "$mixed")"
 echo "export SEARCH=Sapphire"
+echo "export DV_ONLY=$(find_path "Ember (2022)")"
+echo "export DV_MIXED=$dv_mixed"
+echo "export DV_SOURCE=$dv_source"
+echo "export HDR_KEPT=\"$(find_path "Meadow (2017)") $(find_path "Harbor (2016)")\""
 echo "export HIDDEN_LIB=$private"
 echo "export HIDDEN_ITEM=$hidden"
 echo "export HIDDEN_SEARCH=Marmalade"

@@ -5,8 +5,8 @@ Guidance for AI coding agents working in this repository. See `README.md` for wh
 ## Project
 
 Jellyfin 12.4 plugin (C#, .NET 10) that hides media versions depending on the client's network zone and user.
-Zones and rules are in place with resolution and libraries as criteria; HDR/Dolby Vision and tags
-are still to come. Only videos are in scope. The goal is a robust, shareable plugin.
+Zones and rules are in place with resolution, video range (HDR, Dolby Vision) and libraries as criteria;
+tags are still to come. Only videos are in scope. The goal is a robust, shareable plugin.
 
 ## Environment
 
@@ -80,8 +80,11 @@ tests/
 - **A rule with libraries and no criterion hides them whole**: the videos, plus the library and its physical
   folders. "My Media" is built in memory, hence the `IUserViewManager` decorator. An item does not know its
   library: the index queries each library named by a rule through `TopParentIds`.
-- **A version is blocked** when an applicable rule blocks it; unknown dimensions (0) are allowed. **An item is
+- **A version is blocked** when an applicable rule blocks it; unknown dimensions (0) and ranges (null) are allowed. **An item is
   hidden** when all its versions are blocked; seasons, series and BoxSets with no visible child are hidden too.
+- **Video ranges are `VideoRangeCategory` values**, derived from `MediaStreamInfos` in one query by `VideoRanges`
+  with the core's own `MediaStream.VideoRangeType`. A new version criterion must count in `HasVersionCriterion`,
+  or a rule limited to libraries would hide them whole; the page refuses to save such a rule with no criterion.
 - **The index must see alternate versions** (`IncludeAlternateVersions = true`, `GroupByPresentationUniqueKey = false`,
   and `IncludeOwnedItems` for local alternates linked by `OwnerId`). It groups by `PrimaryVersionId ?? Id`.
 - **`SqlExcludedIds` is not the full hidden list**: it holds primaries, empty parents, and alternates stored in a

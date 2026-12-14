@@ -25,10 +25,12 @@ public class RestrictionRule
     // Ids of the libraries the rule is limited to; empty means all of them.
     public Guid[] Libraries { get; set; } = [];
 
-    // A version at or above either dimension is blocked. 0 disables the criterion. With neither, the listed
-    // libraries are hidden altogether.
+    // A version is blocked when any criterion matches: at or above either dimension (0 disables it), or in one of
+    // the ranges. With no criterion, the listed libraries are hidden altogether.
     public int MinWidth { get; set; }
 
     public int MinHeight { get; set; }
+
+    public VideoRangeCategory[] VideoRanges { get; set; } = [];
 }
 #pragma warning restore CA1819

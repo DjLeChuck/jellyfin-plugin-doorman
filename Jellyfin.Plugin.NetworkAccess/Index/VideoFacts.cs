@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Jellyfin.Plugin.NetworkAccess.Configuration;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.TV;
 
@@ -10,6 +11,9 @@ public sealed record VideoFacts(Guid Id, Guid? PrimaryVersionId, Guid ParentId, 
 {
     // Only filled in for the libraries a rule names: an item does not know its library.
     public IReadOnlyList<Guid> Libraries { get; init; } = [];
+
+    // Only read when a rule blocks ranges. Null: SDR or unknown, which no rule blocks.
+    public VideoRangeCategory? Range { get; init; }
 
     public static VideoFacts From(Video video)
     {

@@ -3,7 +3,8 @@
 A Jellyfin 12.4 plugin that restricts what clients can see and play, depending on their network zone
 and user.
 
-> **Status: in development (v0.1.0.0).** Rules can use the resolution and the library, and nothing is
+> **Status: in development (v0.1.0.0).** Rules can use the resolution, the video range (HDR, Dolby Vision) and
+> the library, and nothing is
 > published yet. The plugin is about videos: other media are not handled.
 
 ## What it does
@@ -20,7 +21,21 @@ networks Jellyfin considers local:
 The default "4K" is a width **>= 3800 px** or a height **>= 2100 px** (the 4K bucket of the Jellyfin core,
 so a 3840x1600 scope movie counts). Versions with unknown dimensions are allowed.
 
-A rule can also be limited to some libraries. With a resolution threshold, it only blocks the versions
+A rule can also block video ranges, for example Dolby Vision away from home. Resolution and ranges add up: a
+version is blocked when any of them matches. The choices are:
+
+| `VideoRanges` value | Ranges, as Jellyfin names them |
+|---|---|
+| `DolbyVision` | `DOVI`: profile 5 (10.0 in AV1), wrong colors on a screen without Dolby Vision |
+| `DolbyVisionWithFallback` | every other `DOVI*`: usually playable as HDR10, HLG or SDR |
+| `Hdr10` | `HDR10`, `HDR10Plus` |
+| `Hlg` | `HLG` |
+
+Each version falls in one choice at most, so `Hdr10` does not block a Dolby Vision version with an HDR10
+fallback. To block all Dolby Vision, take the first two. The range is read from the first video stream, as
+analyzed by the library scan. SDR versions, and versions with no analyzed stream, match none.
+
+A rule can also be limited to some libraries. With a resolution threshold or ranges, it only blocks the versions
 found there. Without any, it hides those libraries altogether: their videos, and the library itself in
 *My Media*.
 
@@ -125,7 +140,8 @@ Settings are stored in the plugin XML file
 | `Zones` | Zones the rule applies in (`LAN`, `Remote` or custom names) |
 | `UserMode`, `Users` | `AllExcept` or `Only` the listed user ids |
 | `Libraries` | Library ids the rule is limited to (empty: all). `ItemId` in `GET /Library/VirtualFolders` |
-| `MinWidth`, `MinHeight` | Block versions at least this wide or tall (0: not used). Neither, with `Libraries`: hide them |
+| `MinWidth`, `MinHeight` | Block versions at least this wide or tall (0: not used) |
+| `VideoRanges` | Block versions in these ranges, see above. With neither size nor range, `Libraries` are hidden |
 
 Example, with a Tailscale zone:
 
@@ -154,6 +170,17 @@ Example, with a Tailscale zone:
     <Users />
     <Libraries><guid>9ac817b6-650b-8ddc-de56-a5837d626973</guid></Libraries>
   </RestrictionRule>
+  <RestrictionRule>
+    <Name>No Dolby Vision away from home</Name>
+    <Enabled>true</Enabled>
+    <Zones><string>Remote</string></Zones>
+    <UserMode>AllExcept</UserMode>
+    <Users />
+    <VideoRanges>
+      <VideoRangeCategory>DolbyVision</VideoRangeCategory>
+      <VideoRangeCategory>DolbyVisionWithFallback</VideoRangeCategory>
+    </VideoRanges>
+  </RestrictionRule>
 </Rules>
 ```
 
@@ -165,17 +192,18 @@ The scripts in `tests/` are plain bash (they need `curl`, `jq`, `ffmpeg` and `sq
 real Jellyfin from the dev shell, with state under `.dev/` (git-ignored).
 
 1. `tests/local/make-media.sh <dir>`: generates a tiny synthetic library with ffmpeg (4K only,
-   1080p + 4K, 1080p only, 3840x1600, series, and a private library).
+   1080p + 4K, 1080p only, 3840x1600, HDR10, HLG, Dolby Vision, series, and a private library).
 2. `dotnet build -c Release`.
 3. `tests/local/start-server.sh`: copies the plugin and starts Jellyfin.
-4. `tests/local/provision.sh`: runs the setup wizard, creates the libraries, the test user and a rule
-   hiding the private library.
+4. `tests/local/provision.sh`: runs the setup wizard, creates the libraries, the test user, a rule
+   hiding the private library and one blocking Dolby Vision.
 5. `tests/local/set-lan.sh bogus|reset`: sets a bogus LAN subnet (`bogus`) or restores the default
    (`reset`). The script itself always talks to `127.0.0.1`, which stays local. To act as a remote
    client, reach the server through the machine's own non-loopback address (for example
    `JF_URL=http://<lan-ip>:8096`).
 6. `tests/e2e.sh`: checks catalogue, direct access and playback. Run it once as local and once as
-   remote, with `JF_URL`, `JF_USER`, `JF_PASS`, `UHD_ONLY`, `MIXED`, `MIXED_4K` and `SEARCH` set.
+   remote, with `JF_URL`, `JF_USER`, `JF_PASS`, `UHD_ONLY`, `MIXED`, `MIXED_4K` and `SEARCH` set (`provision.sh`
+   prints them all, with the optional ones for the other rules).
    For SSO accounts, set `JF_TOKEN` (that user's access token, not an API key) instead of the name and
    password. The script fails if a stream serves a file that is not among the sources offered to the client,
    or if a home screen row lists an item the client cannot open.
@@ -210,7 +238,7 @@ dotnet test
 
 ## Roadmap
 
-HDR/Dolby Vision and tags as rule criteria; CI, a `manifest.json` repository and a license.
+Tags as a rule criterion; CI, a `manifest.json` repository and a license.
 
 ## Layout
 

@@ -8,6 +8,8 @@ const presets = {
     '720p': { label: '720p', width: 1200, height: 700 }
 };
 const uhd = presets['4k'];
+// Stored values of the server's VideoRangeCategory.
+const ranges = ['DolbyVision', 'DolbyVisionWithFallback', 'Hdr10', 'Hlg'];
 // Above this many entries a list gets a search box.
 const searchThreshold = 8;
 
@@ -25,7 +27,11 @@ const strings = {
         from: 'When connecting from', who: 'For whom', appliesTo: 'Applies to',
         allExcept: 'Everyone except the selected users', only: 'Only the selected users',
         users: 'Selected users', what: 'What to block',
-        hide: 'Hide whole libraries', byResolution: 'Block versions by resolution',
+        hide: 'Hide whole libraries', byVersion: 'Block some versions',
+        noResolution: 'None (do not block by resolution)',
+        ranges: 'Blocked video ranges (HDR, Dolby Vision)',
+        rangesHelp: 'Without Dolby Vision support, a screen shows profile 5 with wrong colors. Other Dolby Vision videos can usually be played as HDR10, HLG or standard video.',
+        range_DolbyVision: 'Dolby Vision profile 5', range_DolbyVisionWithFallback: 'Other Dolby Vision', range_Hdr10: 'HDR10 and HDR10+', range_Hlg: 'HLG',
         preset: 'Blocked resolution', andAbove: '{0} and above', custom: 'Custom',
         librariesToHide: 'Libraries to hide', librariesLimit: 'Only in these libraries', limit: 'Only in some libraries',
         none: 'none', search: 'Search',
@@ -33,7 +39,8 @@ const strings = {
         noLibrary: 'Select at least one library, otherwise this rule blocks nothing.',
         noZone: 'Select at least one zone, otherwise this rule never applies.',
         noLimit: 'No library selected: the rule applies to all of them.',
-        noSize: 'Give a width or a height, otherwise this rule blocks nothing.',
+        noCriterion: 'Choose a resolution or a video range, otherwise this rule blocks nothing.',
+        fixRules: 'A rule limited to libraries needs a resolution or a video range. To hide them whole, choose "Hide whole libraries".',
         unknown: 'Unknown', save: 'Save',
         sumOff: 'disabled', sumHides: 'hides {0}', sumFrom: '{0} blocked', sumOnly: 'only {0}', sumExcept: 'except {0}',
         fixZones: 'Fix the zones before saving.',
@@ -66,7 +73,11 @@ const strings = {
         from: 'Lors d\u2019une connexion depuis', who: 'Pour qui', appliesTo: 'S\u2019applique \u00e0',
         allExcept: 'Tout le monde sauf les utilisateurs choisis', only: 'Seulement les utilisateurs choisis',
         users: 'Utilisateurs choisis', what: 'Que bloquer',
-        hide: 'Masquer des biblioth\u00e8ques enti\u00e8res', byResolution: 'Bloquer des versions selon la r\u00e9solution',
+        hide: 'Masquer des biblioth\u00e8ques enti\u00e8res', byVersion: 'Bloquer certaines versions',
+        noResolution: 'Aucune (ne pas bloquer selon la r\u00e9solution)',
+        ranges: 'Plages vid\u00e9o bloqu\u00e9es (HDR, Dolby Vision)',
+        rangesHelp: 'Un \u00e9cran sans Dolby Vision affiche le profil 5 avec des couleurs fausses. Les autres vid\u00e9os Dolby Vision se lisent en g\u00e9n\u00e9ral en HDR10, en HLG ou en vid\u00e9o standard.',
+        range_DolbyVision: 'Dolby Vision profil 5', range_DolbyVisionWithFallback: 'Autre Dolby Vision', range_Hdr10: 'HDR10 et HDR10+', range_Hlg: 'HLG',
         preset: 'R\u00e9solution bloqu\u00e9e', andAbove: '{0} et +', custom: 'Personnalis\u00e9e',
         librariesToHide: 'Biblioth\u00e8ques \u00e0 masquer', librariesLimit: 'Seulement dans ces biblioth\u00e8ques', limit: 'Seulement dans certaines biblioth\u00e8ques',
         none: 'aucun', search: 'Rechercher',
@@ -74,7 +85,8 @@ const strings = {
         noLibrary: 'Choisissez au moins une biblioth\u00e8que, sinon cette r\u00e8gle ne bloque rien.',
         noZone: 'Choisissez au moins une zone, sinon cette r\u00e8gle ne s\u2019applique jamais.',
         noLimit: 'Aucune biblioth\u00e8que choisie : la r\u00e8gle s\u2019applique \u00e0 toutes.',
-        noSize: 'Indiquez une largeur ou une hauteur, sinon cette r\u00e8gle ne bloque rien.',
+        noCriterion: 'Choisissez une r\u00e9solution ou une plage vid\u00e9o, sinon cette r\u00e8gle ne bloque rien.',
+        fixRules: 'Une r\u00e8gle limit\u00e9e \u00e0 des biblioth\u00e8ques demande une r\u00e9solution ou une plage vid\u00e9o. Pour les masquer enti\u00e8res, choisissez \u00ab Masquer des biblioth\u00e8ques enti\u00e8res \u00bb.',
         unknown: 'Inconnu', save: 'Enregistrer',
         sumOff: 'd\u00e9sactiv\u00e9e', sumHides: 'masque {0}', sumFrom: '{0} bloqu\u00e9', sumOnly: 'seulement {0}', sumExcept: 'sauf {0}',
         fixZones: 'Corrigez les zones avant d\u2019enregistrer.',
@@ -138,11 +150,20 @@ const updateSummary = (details) => {
     details.querySelector('summary').textContent = `${details.dataset.title} : ${shown || details.dataset.empty}`;
 };
 
-const blockMode = (rule) => (rule.MinWidth <= 0 && rule.MinHeight <= 0 ? 'hide' : 'resolution');
+const hasSize = (rule) => rule.MinWidth > 0 || rule.MinHeight > 0;
 
-const presetOf = (rule) => Object.keys(presets)
-    .find((key) => presets[key].width === rule.MinWidth && presets[key].height === rule.MinHeight)
-    ?? (blockMode(rule) === 'hide' ? '4k' : 'custom');
+// How a saved rule reads: with no criterion on versions, it hides.
+const savedMode = (rule) => (hasSize(rule) || rule.VideoRanges.length ? 'versions' : 'hide');
+
+const presetOf = (rule, mode) => {
+    // Switching a hiding rule to versions starts from 4K.
+    if (!hasSize(rule)) {
+        return mode === 'hide' ? '4k' : 'none';
+    }
+
+    return Object.keys(presets)
+        .find((key) => presets[key].width === rule.MinWidth && presets[key].height === rule.MinHeight) ?? 'custom';
+};
 
 const option = (value, label, selected) => `<option value="${value}" ${value === selected ? 'selected' : ''}>${escapeHtml(label)}</option>`;
 
@@ -212,6 +233,9 @@ export default function (view) {
     let configuration;
     // Rules unfolded by the user: a re-render must not fold them again.
     let openRules = new WeakSet();
+    // The choice made in each rule: it cannot be told from a rule whose criteria are still to be picked.
+    let modes = new WeakMap();
+    const blockMode = (rule) => modes.get(rule) ?? savedMode(rule);
     let libraries = [];
     let users = [];
 
@@ -237,20 +261,32 @@ export default function (view) {
             </div>`).join('');
     };
 
+    const hasCriterion = (element) => Number(element.querySelector('.na-minWidth').value) > 0
+        || Number(element.querySelector('.na-minHeight').value) > 0
+        || Boolean(element.querySelector('[data-group="range"]:checked'));
+
+    // Saved as is, such a rule would hide its libraries whole instead of blocking some of their versions.
+    const wouldHide = () => Array.from(view.querySelectorAll('[data-rule]'))
+        .some((element) => element.querySelector('.na-block').value === 'versions' && !hasCriterion(element)
+            && element.querySelector('.na-limit').checked && element.querySelector('[data-group="library"]:checked'));
+
     // Fields that depend on the choices made in a rule.
     const refreshRule = (element) => {
         const mode = element.querySelector('.na-block').value;
         const preset = element.querySelector('.na-preset').value;
-        const custom = mode === 'resolution' && preset === 'custom';
-        element.querySelector('.na-resolution').style.display = mode === 'resolution' ? '' : 'none';
+        const custom = mode === 'versions' && preset === 'custom';
+        element.querySelector('.na-versions').style.display = mode === 'versions' ? '' : 'none';
         element.querySelector('.na-size').style.display = custom ? '' : 'none';
         // Choosing "custom" then starts from the preset shown before.
         if (presets[preset]) {
             element.querySelector('.na-minWidth').value = presets[preset].width;
             element.querySelector('.na-minHeight').value = presets[preset].height;
+        } else if (preset === 'none') {
+            element.querySelector('.na-minWidth').value = 0;
+            element.querySelector('.na-minHeight').value = 0;
         }
 
-        // The libraries are what a hiding rule is about; a resolution rule only limits itself to some on demand.
+        // The libraries are what a hiding rule is about; a rule blocking versions only limits itself to some on demand.
         const limited = element.querySelector('.na-limit').checked;
         element.querySelector('.na-limitOption').style.display = mode === 'hide' ? 'none' : '';
         const libraryPicker = element.querySelector('.na-libraries');
@@ -269,12 +305,11 @@ export default function (view) {
             warnings.push(t('noLibrary'));
         }
 
-        if (custom && !(Number(element.querySelector('.na-minWidth').value) > 0)
-            && !(Number(element.querySelector('.na-minHeight').value) > 0)) {
-            warnings.push(t('noSize'));
+        if (mode === 'versions' && !hasCriterion(element)) {
+            warnings.push(t('noCriterion'));
         }
 
-        if (mode === 'resolution' && limited && !element.querySelector('[data-group="library"]:checked')) {
+        if (mode === 'versions' && limited && !element.querySelector('[data-group="library"]:checked')) {
             warnings.push(t('noLimit'));
         }
 
@@ -298,11 +333,11 @@ export default function (view) {
         if (element.querySelector('.na-block').value === 'hide') {
             parts.push(t('sumHides', libraryNames || t('none')));
         } else {
-            const preset = presets[element.querySelector('.na-preset').value];
-            const size = preset
-                ? t('andAbove', preset.label)
-                : `\u2265 ${element.querySelector('.na-minWidth').value || 0} \u00d7 ${element.querySelector('.na-minHeight').value || 0}`;
-            parts.push(t('sumFrom', size), libraryNames);
+            const key = element.querySelector('.na-preset').value;
+            const custom = `\u2265 ${element.querySelector('.na-minWidth').value || 0} \u00d7 ${element.querySelector('.na-minHeight').value || 0}`;
+            const size = presets[key] ? t('andAbove', presets[key].label) : key === 'custom' ? custom : '';
+            const blocked = [size, names('range')].filter(Boolean).join(', ');
+            parts.push(blocked ? t('sumFrom', blocked) : '', libraryNames);
         }
 
         if (!element.querySelector('.na-ruleEnabled').checked) {
@@ -339,25 +374,29 @@ export default function (view) {
                 ${picker('user', t('users'), t('none'), users, rule.Users)}
                 <div class="selectContainer">
                     <select is="emby-select" class="na-block" label="${escapeHtml(t('what'))}">
-                        ${option('resolution', t('byResolution'), blockMode(rule))}
+                        ${option('versions', t('byVersion'), blockMode(rule))}
                         ${option('hide', t('hide'), blockMode(rule))}
                     </select>
                 </div>
-                <div class="na-resolution">
+                <div class="na-versions">
                     <div class="selectContainer">
                         <select is="emby-select" class="na-preset" label="${escapeHtml(t('preset'))}">
-                            ${Object.entries(presets).map(([key, p]) => option(key, `${t('andAbove', p.label)} (${p.width} \u00d7 ${p.height})`, presetOf(rule))).join('')}
-                            ${option('custom', t('custom'), presetOf(rule))}
+                            ${option('none', t('noResolution'), presetOf(rule, blockMode(rule)))}
+                            ${Object.entries(presets).map(([key, p]) => option(key, `${t('andAbove', p.label)} (${p.width} \u00d7 ${p.height})`, presetOf(rule, blockMode(rule)))).join('')}
+                            ${option('custom', t('custom'), presetOf(rule, blockMode(rule)))}
                         </select>
                     </div>
                     <div class="na-size">
                         ${input('na-minWidth', t('width'), rule.MinWidth, 'number')}
                         ${input('na-minHeight', t('height'), rule.MinHeight, 'number')}
                     </div>
+                    <p><b>${escapeHtml(t('ranges'))}</b></p>
+                    ${checkboxes('range', ranges.map((r) => ({ value: r, label: t(`range_${r}`) })), rule.VideoRanges)}
+                    <p style="opacity: .7">${escapeHtml(t('rangesHelp'))}</p>
                 </div>
                 <div class="na-limitOption">
                     <label class="checkboxContainer">
-                        <input is="emby-checkbox" type="checkbox" class="na-limit" ${blockMode(rule) === 'resolution' && rule.Libraries.length ? 'checked' : ''}>
+                        <input is="emby-checkbox" type="checkbox" class="na-limit" ${blockMode(rule) === 'versions' && rule.Libraries.length ? 'checked' : ''}>
                         <span>${escapeHtml(t('limit'))}</span>
                     </label>
                 </div>
@@ -408,6 +447,8 @@ export default function (view) {
             rule.Users = checked('user');
             rule.Libraries = element.querySelector('.na-libraries').style.display === 'none' ? [] : checked('library');
             const hide = element.querySelector('.na-block').value === 'hide';
+            modes.set(rule, hide ? 'hide' : 'versions');
+            rule.VideoRanges = hide ? [] : checked('range');
             const size = (cls) => (hide ? 0 : Math.max(0, parseInt(element.querySelector(cls).value, 10) || 0));
             rule.MinWidth = size('.na-minWidth');
             rule.MinHeight = size('.na-minHeight');
@@ -489,6 +530,7 @@ export default function (view) {
             configuration = config;
             openRules = new WeakSet(config.Rules.length === 1 ? config.Rules : []);
             ruleNames = new WeakMap();
+            modes = new WeakMap();
             configuration.Zones.forEach((zone) => {
                 if (isFree(zone.Name, zone)) {
                     ruleNames.set(zone, zone.Name);
@@ -531,7 +573,7 @@ export default function (view) {
         } else if (has('na-addRule')) {
             const rule = {
                 Name: t('newRule'), Enabled: true, Zones: ['Remote'], UserMode: 'AllExcept',
-                Users: [], Libraries: [], MinWidth: uhd.width, MinHeight: uhd.height
+                Users: [], Libraries: [], MinWidth: uhd.width, MinHeight: uhd.height, VideoRanges: []
             };
             configuration.Rules.push(rule);
             openRules.add(rule);
@@ -588,6 +630,11 @@ export default function (view) {
         collect();
         if (await checkZones()) {
             Dashboard.alert(t('fixZones'));
+            return;
+        }
+
+        if (wouldHide()) {
+            Dashboard.alert(t('fixRules'));
             return;
         }
 

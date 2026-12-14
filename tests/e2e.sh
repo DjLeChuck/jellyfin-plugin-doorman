@@ -113,6 +113,27 @@ row "Anonymous stream, 4K source" "$(curl -s -o /dev/null -w '%{http_code}' -r 0
 row "Download 4K version" "$(code "/Items/$MIXED_4K/Download")"
 row "Download 4K-only movie" "$(code "/Items/$UHD_ONLY/Download")"
 
+# A rule on video ranges: DV_ONLY only exists in a blocked range, DV_MIXED has one other version, DV_SOURCE is its
+# blocked one. HDR_KEPT lists movies in ranges no rule blocks.
+if [[ -n "${DV_ONLY:-}" ]]; then
+    echo "== Video ranges"
+    row "Blocked-range movie in /Items" "$(get "/Items?userId=$uid&Recursive=true&IncludeItemTypes=Movie" | jq --arg id "$DV_ONLY" '[.Items[] | select(.Id == $id)] | length')"
+    row "GET /Items/{blocked-range movie}" "$(code "/Items/$DV_ONLY?userId=$uid")"
+    row "Stream blocked-range movie" "$(code "/Videos/$DV_ONLY/stream?static=true")"
+    row "Anonymous stream" "$(curl -s -o /dev/null -w '%{http_code}' -r 0-0 "$JF_URL/Videos/$DV_ONLY/stream?static=true")"
+    row "Download blocked-range movie" "$(code "/Items/$DV_ONLY/Download")"
+    sources=$(get "/Items/$DV_MIXED?userId=$uid" | jq -c '.MediaSources // []')
+    row "Mixed movie sources (item)" "$(jq length <<<"$sources")"
+    row "Mixed movie sources (PlaybackInfo)" "$(curl -s -X POST -H "$h" -H 'Content-Type: application/json' -d '{}' "$JF_URL/Items/$DV_MIXED/PlaybackInfo?userId=$uid" | jq '.MediaSources | length')"
+    stream "Mixed stream, blocked source" "/Videos/$DV_MIXED/stream?static=true&mediaSourceId=$DV_SOURCE"
+    stream "Mixed stream, no source" "/Videos/$DV_MIXED/stream?static=true"
+    row "Anonymous stream, blocked source" "$(curl -s -o /dev/null -w '%{http_code}' -r 0-0 "$JF_URL/Videos/$DV_MIXED/stream?static=true&mediaSourceId=$DV_SOURCE")"
+    row "Download blocked version" "$(code "/Items/$DV_SOURCE/Download")"
+    for id in ${HDR_KEPT:-}; do
+        row "GET /Items/{other range}" "$(code "/Items/$id?userId=$uid")"
+    done
+fi
+
 # A library hidden by a rule: all of these are non-zero or 20x on the LAN, and zero or 404 where it is hidden.
 if [[ -n "${HIDDEN_LIB:-}" ]]; then
     echo "== Hidden library"
