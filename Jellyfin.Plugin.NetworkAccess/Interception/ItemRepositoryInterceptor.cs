@@ -4,7 +4,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using Jellyfin.Plugin.NetworkAccess.Index;
 using Jellyfin.Plugin.NetworkAccess.Infrastructure;
-using Jellyfin.Plugin.NetworkAccess.Zones;
+using Jellyfin.Plugin.NetworkAccess.Policy;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Persistence;
 
@@ -15,14 +15,12 @@ public class ItemRepositoryInterceptor : InterceptingProxy<IItemRepository>
     private static readonly ConditionalWeakTable<InternalItemsQuery, object> _applied = [];
     private static readonly object _marker = new();
 
-    private NetworkZoneResolver _zone = null!;
-    private RemoteVersionIndex _index = null!;
+    private AccessPolicy _policy = null!;
 
-    public static IItemRepository Wrap(IItemRepository inner, NetworkZoneResolver zone, RemoteVersionIndex index)
+    public static IItemRepository Wrap(IItemRepository inner, AccessPolicy policy)
         => InterceptingProxy.Create<IItemRepository, ItemRepositoryInterceptor>(inner, p =>
         {
-            p._zone = zone;
-            p._index = index;
+            p._policy = policy;
         });
 
     internal static void Restrict(InternalItemsQuery query, IndexSnapshot snapshot)
@@ -49,9 +47,9 @@ public class ItemRepositoryInterceptor : InterceptingProxy<IItemRepository>
             // Only queries made on behalf of a user are restricted. Scans, scheduled tasks and the index build
             // have no User and must see everything. The HTTP context alone is not enough: it flows into
             // Task.Run calls started from a request.
-            if (arg is InternalItemsQuery { User: not null } query && _zone.IsRestrictedRequest())
+            if (arg is InternalItemsQuery { User: not null } query)
             {
-                Restrict(query, _index.Current);
+                Restrict(query, _policy.Current(query.User.Id));
             }
         }
 

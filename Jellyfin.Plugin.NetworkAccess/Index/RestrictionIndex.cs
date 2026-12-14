@@ -1,14 +1,16 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using Jellyfin.Data.Enums;
-using Jellyfin.Plugin.NetworkAccess.Diagnostics;
 using Jellyfin.Plugin.NetworkAccess.Configuration;
+using Jellyfin.Plugin.NetworkAccess.Diagnostics;
+using Jellyfin.Plugin.NetworkAccess.Policy;
 using MediaBrowser.Controller.Dto;
 using MediaBrowser.Controller.Entities;
-using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Persistence;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,26 +18,68 @@ using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.NetworkAccess.Index;
 
-public sealed class RemoteVersionIndex : IDisposable
+// One snapshot per profile, that is per set of rules applying together. Facts about the library are collected
+// once; snapshots are derived from them on demand.
+public sealed class RestrictionIndex : IDisposable
 {
     private readonly IServiceProvider _serviceProvider;
-    private readonly ILogger<RemoteVersionIndex> _logger;
+    private readonly ILogger<RestrictionIndex> _logger;
+    private readonly Func<PluginConfiguration> _configuration;
     private readonly Lock _buildLock = new();
     private readonly Timer _debounceTimer;
-    private volatile IndexSnapshot? _snapshot;
+    private volatile IndexData? _data;
 
-    public RemoteVersionIndex(IServiceProvider serviceProvider, ILogger<RemoteVersionIndex> logger)
+    public RestrictionIndex(IServiceProvider serviceProvider, ILogger<RestrictionIndex> logger)
+        : this(serviceProvider, logger, () => Plugin.CurrentConfiguration)
     {
+    }
+
+    internal RestrictionIndex(IServiceProvider serviceProvider, ILogger<RestrictionIndex> logger, Func<PluginConfiguration> configuration)
+    {
+        _configuration = configuration;
         _serviceProvider = serviceProvider;
         _logger = logger;
         _debounceTimer = new Timer(_ => SafeRebuild(), null, Timeout.Infinite, Timeout.Infinite);
     }
 
-    // Fail closed: a remote request that arrives before the first build waits for it
-    // instead of seeing an unrestricted catalog.
-    public IndexSnapshot Current => _snapshot ?? Rebuild();
+    public bool IsBuilt => _data is not null;
 
-    public bool IsBuilt => _snapshot is not null;
+    public IndexSnapshot SnapshotFor(string zone, Guid? userId, UnknownUser unknownUser)
+    {
+        // Fail closed: a request that arrives before the first build waits for it instead of seeing an
+        // unrestricted catalog.
+        var data = _data ?? Rebuild();
+        var rules = data.Configuration.Rules;
+        var profile = Enumerable.Range(0, rules.Length)
+            .Where(i => RuleSelector.Applies(rules[i], zone, userId, unknownUser))
+            .ToArray();
+        if (profile.Length == 0)
+        {
+            return IndexSnapshot.Empty;
+        }
+
+        // The same instance for the same profile: the decorators recognize an exclusion list by reference.
+        var key = string.Join(',', profile.Select(i => i.ToString(CultureInfo.InvariantCulture)));
+        return data.Snapshots.GetOrAdd(key, _ => new Lazy<IndexSnapshot>(() => ComputeProfile(data, profile))).Value;
+    }
+
+    internal IndexData Rebuild()
+    {
+        lock (_buildLock)
+        {
+            var stopwatch = Stopwatch.StartNew();
+            var configuration = _configuration();
+            foreach (var problem in RuleSelector.Validate(configuration))
+            {
+                Log.ConfigurationProblem(_logger, problem);
+            }
+
+            var data = Build(configuration);
+            _data = data;
+            Log.IndexBuilt(_logger, stopwatch.ElapsedMilliseconds, data.Videos.Count);
+            return data;
+        }
+    }
 
     public void ScheduleRebuild()
     {
@@ -43,31 +87,20 @@ public sealed class RemoteVersionIndex : IDisposable
         _debounceTimer.Change(delay, Timeout.InfiniteTimeSpan);
     }
 
-    public IndexSnapshot Rebuild()
-    {
-        lock (_buildLock)
-        {
-            var stopwatch = Stopwatch.StartNew();
-            var snapshot = Build(Plugin.CurrentConfiguration);
-            _snapshot = snapshot;
-
-            Log.IndexBuilt(_logger, stopwatch.ElapsedMilliseconds, snapshot.VideoCount, snapshot.BlockedVersionIds.Count, snapshot.HiddenItemIds.Count, snapshot.SqlExcludedIds.Length);
-
-            return snapshot;
-        }
-    }
+    // A rule change must not wait for the debounce delay.
+    public void RebuildSoon() => _debounceTimer.Change(TimeSpan.Zero, Timeout.InfiniteTimeSpan);
 
     public void Dispose() => _debounceTimer.Dispose();
 
     // A dimension of 0 means unknown (not probed yet): the version stays allowed.
-    internal static bool IsBlocked(BaseItem video, PluginConfiguration configuration)
-        => (video.Width > 0 && video.Width >= configuration.BlockFromWidth)
-           || (video.Height > 0 && video.Height >= configuration.BlockFromHeight);
+    internal static bool IsBlocked(VideoFacts video, IReadOnlyList<RestrictionRule> rules)
+        => rules.Any(r => (r.MinWidth > 0 && video.Width >= r.MinWidth) || (r.MinHeight > 0 && video.Height >= r.MinHeight));
 
     internal static IndexSnapshot Compute(
-        IReadOnlyCollection<Video> videos,
+        IReadOnlyCollection<VideoFacts> videos,
         IReadOnlyDictionary<Guid, IReadOnlyList<Guid>> collections,
-        PluginConfiguration configuration)
+        IReadOnlyList<RestrictionRule> rules,
+        bool hideEmptyParents)
     {
         var blocked = new HashSet<Guid>();
         var hidden = new HashSet<Guid>();
@@ -77,7 +110,7 @@ public sealed class RemoteVersionIndex : IDisposable
         {
             var members = group.ToList();
             var blockedCount = 0;
-            foreach (var member in members.Where(m => IsBlocked(m, configuration)))
+            foreach (var member in members.Where(m => IsBlocked(m, rules)))
             {
                 blocked.Add(member.Id);
                 blockedCount++;
@@ -106,10 +139,10 @@ public sealed class RemoteVersionIndex : IDisposable
             }
         }
 
-        if (configuration.HideEmptyParents)
+        if (hideEmptyParents)
         {
             // Seasons and series have no resolution of their own: they disappear once every episode is hidden.
-            var episodes = videos.OfType<Episode>().Where(e => e.PrimaryVersionId is null).ToList();
+            var episodes = videos.Where(e => e.IsEpisode && e.PrimaryVersionId is null).ToList();
             HideEmptyParents(episodes, e => e.SeasonId, hidden, sql);
             HideEmptyParents(episodes, e => e.SeriesId, hidden, sql);
 
@@ -124,10 +157,10 @@ public sealed class RemoteVersionIndex : IDisposable
             }
         }
 
-        return new IndexSnapshot(blocked, hidden, sql, videos.Count);
+        return new IndexSnapshot(blocked, hidden, sql);
     }
 
-    private static void HideEmptyParents(List<Episode> episodes, Func<Episode, Guid> parentId, HashSet<Guid> hidden, HashSet<Guid> sql)
+    private static void HideEmptyParents(List<VideoFacts> episodes, Func<VideoFacts, Guid> parentId, HashSet<Guid> hidden, HashSet<Guid> sql)
     {
         foreach (var group in episodes.Where(e => parentId(e) != Guid.Empty).GroupBy(parentId))
         {
@@ -139,7 +172,20 @@ public sealed class RemoteVersionIndex : IDisposable
         }
     }
 
-    private IndexSnapshot Build(PluginConfiguration configuration)
+    private IndexSnapshot ComputeProfile(IndexData data, int[] profile)
+    {
+        var rules = profile.Select(i => data.Configuration.Rules[i]).ToArray();
+        var snapshot = Compute(data.Videos, data.Collections, rules, data.Configuration.HideEmptyParents);
+        if (_logger.IsEnabled(LogLevel.Information))
+        {
+            var names = string.Join(", ", rules.Select(r => r.Name));
+            Log.ProfileBuilt(_logger, names, snapshot.BlockedVersionIds.Count, snapshot.HiddenItemIds.Count, snapshot.SqlExcludedIds.Length);
+        }
+
+        return snapshot;
+    }
+
+    private IndexData Build(PluginConfiguration configuration)
     {
         // Resolved on demand: injecting ILibraryManager would create a cycle
         // (IItemRepository decorator -> index -> ILibraryManager -> IItemRepository).
@@ -161,7 +207,7 @@ public sealed class RemoteVersionIndex : IDisposable
             // row here, as in the core's own queries that want all versions.
             GroupByPresentationUniqueKey = false,
             DtoOptions = new DtoOptions(false),
-        }).OfType<Video>().ToList();
+        }).OfType<Video>().Select(VideoFacts.From).ToList();
 
         var collections = new Dictionary<Guid, IReadOnlyList<Guid>>();
         if (configuration.HideEmptyParents)
@@ -181,7 +227,7 @@ public sealed class RemoteVersionIndex : IDisposable
             }
         }
 
-        return Compute(videos, collections, configuration);
+        return new IndexData(videos, collections, configuration);
     }
 
     private void SafeRebuild()
@@ -198,4 +244,12 @@ public sealed class RemoteVersionIndex : IDisposable
             Log.IndexRebuildFailed(_logger, ex);
         }
     }
+}
+
+internal sealed record IndexData(
+    IReadOnlyList<VideoFacts> Videos,
+    IReadOnlyDictionary<Guid, IReadOnlyList<Guid>> Collections,
+    PluginConfiguration Configuration)
+{
+    public ConcurrentDictionary<string, Lazy<IndexSnapshot>> Snapshots { get; } = new(StringComparer.Ordinal);
 }

@@ -4,9 +4,9 @@ Guidance for AI coding agents working in this repository. See `README.md` for wh
 
 ## Project
 
-Jellyfin 12.4 plugin (C#, .NET 10) that hides media versions from clients outside the local network.
-It is a **spike**: one hard-coded rule (hide versions >= 3800 px wide or >= 2100 px tall for remote clients).
-The goal is a robust, shareable plugin with per-zone policies.
+Jellyfin 12.4 plugin (C#, .NET 10) that hides media versions depending on the client's network zone and user.
+Zones and rules are in place with resolution as the only criterion; libraries, HDR/Dolby Vision, tags and the
+configuration page are still to come. The goal is a robust, shareable plugin.
 
 ## Environment
 
@@ -19,13 +19,13 @@ The goal is a robust, shareable plugin with per-zone policies.
 ## Commands
 
 ```sh
-cd Jellyfin.Plugin.NetworkAccess && dotnet build -c Release     # the build is the static analysis
-dotnet run --project tests/SpikeHarness -- --bench              # 49 checks against the Jellyfin stubs, plus bench
+dotnet build -c Release     # the build is the static analysis
+dotnet test                 # xUnit against the real Jellyfin packages
 ```
 
-There is no `make` target. `TreatWarningsAsErrors` and `AnalysisMode=Recommended` are on: a warning fails
-the build, so fix it rather than suppressing it (the few `#pragma warning disable` in the code are deliberate
-and narrow). The build must pass, and the harness must stay green, after any change.
+There is no `make` target. `TreatWarningsAsErrors`, `AnalysisMode=Recommended` and StyleCop (`.editorconfig`)
+are on: a warning fails the build, so fix it rather than suppressing it (the few `#pragma warning disable` in the
+code are deliberate and narrow). The build and the tests must pass after any change.
 
 End-to-end runs use `tests/local/*.sh` and `tests/e2e.sh` against a real Jellyfin (see README). State
 lives in `.dev/` (git-ignored). Stop only the processes you started.
@@ -35,17 +35,17 @@ lives in `.dev/` (git-ignored). Stop only the processes you started.
 ```
 Jellyfin.Plugin.NetworkAccess/
   Plugin.cs, PluginServiceRegistrator.cs   entry point, DI registration, ABI check
-  Configuration/   PluginConfiguration (thresholds, Enabled, debounce)
-  Zones/           NetworkZoneResolver: is this request remote?
-  Index/           RemoteVersionIndex + IndexSnapshot, IndexMaintenanceService, RebuildIndexPostScanTask
+  Configuration/   PluginConfiguration, NetworkZone, RestrictionRule
+  Zones/           NetworkZoneResolver: which zone is this request from?
+  Policy/          RuleSelector (which rules apply), AccessPolicy (what this request may not see)
+  Index/           RestrictionIndex + IndexSnapshot, IndexMaintenanceService, RebuildIndexPostScanTask
   Interception/    decorators of IItemRepository, IItemQueryHelpers, IMediaSourceManager
-  Filters/         RemoteAccessGuardFilter (MVC resource filter, answers 404)
+  Filters/         AccessGuardFilter (MVC resource filter, answers 404)
   Infrastructure/  InterceptingProxy (DispatchProxy), ServiceCollectionDecoration, DatabaseOptionsConfiguration,
                    ExpressionReferenceFinder
   Diagnostics/     Log (source-generated), DecorationStatus (self-diagnostic)
 tests/
-  JellyfinStubs/   signatures copied from Jellyfin v12.4 (keep nullability identical)
-  SpikeHarness/    console harness, not xUnit
+  Jellyfin.Plugin.NetworkAccess.Tests/     xUnit + NSubstitute
   local/*.sh, e2e.sh, bench_sqlite.py
 ```
 
@@ -59,15 +59,21 @@ tests/
   its registration kind (type, factory, instance). `IMediaSourceManager` is registered by interface only.
 - **Only filter queries that carry a `User`.** Scans, tasks and index construction must never be filtered.
   Beware: the HTTP context flows into `Task.Run` started from a request, so the `User` check is what protects.
-- **No HTTP context means not restricted** (`NetworkZoneResolver`). The result is cached in `HttpContext.Items`.
-- **`RemoteVersionIndex` resolves `ILibraryManager` lazily through `IServiceProvider`.** Injecting it directly creates
-  a cycle: IItemRepository decorator -> index -> ILibraryManager -> IItemRepository. The harness checks this.
-- **Fail-closed**: a remote request arriving before the first index build waits for it.
+- **No HTTP context means not restricted** (`NetworkZoneResolver`). The zone is cached in `HttpContext.Items`.
+- **Rules only restrict and add up.** No priority, no "allow" rule; exceptions go through the user list.
+- **A request without a user gets every rule of the zone for media**, so that dropping the token never gives more
+  (streams are anonymous in Jellyfin). Images only get the rules without user exceptions.
+- **One snapshot per profile** (set of applicable rules), returned as the same instance: the helpers decorator
+  recognizes an exclusion list by reference. Ask `AccessPolicy`, never the index directly.
+- **Configuration uses arrays**: `XmlSerializer` appends to an initialized list and cannot write a dictionary.
+- **`RestrictionIndex` resolves `ILibraryManager` lazily through `IServiceProvider`.** Injecting it directly creates
+  a cycle: IItemRepository decorator -> index -> ILibraryManager -> IItemRepository. The tests check this.
+- **Fail-closed**: a request arriving before the first index build waits for it.
 - **The MVC filter is registered with `PostConfigure<MvcOptions>`.** `Configure` would run before `AddJellyfinApi`
   and the filter would be lost.
 - **Answer 404, not 403**, so the existence of an item is not confirmed.
-- **A version is blocked** when above the threshold; unknown dimensions (0) are allowed. **An item is hidden** when
-  all its versions are blocked; seasons, series and BoxSets with no visible child are hidden too.
+- **A version is blocked** when an applicable rule blocks it; unknown dimensions (0) are allowed. **An item is
+  hidden** when all its versions are blocked; seasons, series and BoxSets with no visible child are hidden too.
 - **The index must see alternate versions** (`IncludeAlternateVersions = true`, `GroupByPresentationUniqueKey = false`,
   and `IncludeOwnedItems` for local alternates linked by `OwnerId`). It groups by `PrimaryVersionId ?? Id`.
 - **`SqlExcludedIds` is not the full hidden list**: it holds primaries, empty parents, and alternates stored in a
@@ -93,6 +99,5 @@ tests/
 
 ## Pitfalls
 
-- Code was first written without access to the real packages; `tests/JellyfinStubs` mirrors v12.4 signatures. When
-  the core API changes, update the stubs and the harness along with the plugin.
+- Jellyfin serves some endpoints anonymously: check `[Authorize]` in `Jellyfin.Api` before relying on a user.
 - Known gaps: API-key requests without a user are not filtered in the catalogue; playlists are not hidden.

@@ -20,7 +20,7 @@ public class Plugin : BasePlugin<PluginConfiguration>
 
     public override Guid Id => Guid.Parse("3f6c1d2a-8b4e-4c7a-9e51-6d2b7a9c4e10");
 
-    public override string Description => "Hide media versions from clients outside the local network.";
+    public override string Description => "Hide media versions depending on the client's network zone and user.";
 
     internal static PluginConfiguration CurrentConfiguration => Instance?.Configuration ?? new PluginConfiguration();
 }

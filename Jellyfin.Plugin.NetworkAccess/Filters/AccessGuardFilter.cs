@@ -2,7 +2,7 @@ using System;
 using System.Threading.Tasks;
 using Jellyfin.Plugin.NetworkAccess.Diagnostics;
 using Jellyfin.Plugin.NetworkAccess.Index;
-using Jellyfin.Plugin.NetworkAccess.Zones;
+using Jellyfin.Plugin.NetworkAccess.Policy;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
@@ -10,19 +10,17 @@ using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.NetworkAccess.Filters;
 
-public class RemoteAccessGuardFilter : IAsyncResourceFilter
+public class AccessGuardFilter : IAsyncResourceFilter
 {
     private static readonly string[] _itemIdKeys = ["itemId", "routeItemId"];
     private static readonly string[] _mediaSourceIdKeys = ["mediaSourceId", "routeMediaSourceId"];
 
-    private readonly NetworkZoneResolver _zone;
-    private readonly RemoteVersionIndex _index;
-    private readonly ILogger<RemoteAccessGuardFilter> _logger;
+    private readonly AccessPolicy _policy;
+    private readonly ILogger<AccessGuardFilter> _logger;
 
-    public RemoteAccessGuardFilter(NetworkZoneResolver zone, RemoteVersionIndex index, ILogger<RemoteAccessGuardFilter> logger)
+    public AccessGuardFilter(AccessPolicy policy, ILogger<AccessGuardFilter> logger)
     {
-        _zone = zone;
-        _index = index;
+        _policy = policy;
         _logger = logger;
     }
 
@@ -31,20 +29,18 @@ public class RemoteAccessGuardFilter : IAsyncResourceFilter
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(next);
 
-        if (_zone.IsRestrictedRequest())
+        var unknownUser = IsImageRoute(context.HttpContext.Request.Path) ? UnknownUser.RulesForEveryone : UnknownUser.AllRules;
+        var reason = GetDenyReason(context, _policy.Current(unknownUser: unknownUser));
+        if (reason is not null)
         {
-            var reason = GetDenyReason(context, _index.Current);
-            if (reason is not null)
+            if (_logger.IsEnabled(LogLevel.Debug))
             {
-                if (_logger.IsEnabled(LogLevel.Debug))
-                {
-                    Log.Denied(_logger, context.HttpContext.Request.Path.Value ?? string.Empty, reason);
-                }
-
-                // 404 rather than 403: do not confirm that the item exists.
-                context.Result = new NotFoundResult();
-                return;
+                Log.Denied(_logger, context.HttpContext.Request.Path.Value ?? string.Empty, reason);
             }
+
+            // 404 rather than 403: do not confirm that the item exists.
+            context.Result = new NotFoundResult();
+            return;
         }
 
         await next().ConfigureAwait(false);
@@ -87,6 +83,9 @@ public class RemoteAccessGuardFilter : IAsyncResourceFilter
 
         return null;
     }
+
+    internal static bool IsImageRoute(PathString path)
+        => path.Value?.Contains("/Images/", StringComparison.OrdinalIgnoreCase) == true;
 
     private static bool IsFileRoute(PathString path)
     {

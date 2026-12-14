@@ -1,24 +1,40 @@
 # Jellyfin Network Access
 
-A Jellyfin 12.4 plugin that restricts what clients **outside your local network** can see and play.
+A Jellyfin 12.4 plugin that restricts what clients can see and play, depending on their network zone
+and user.
 
-> **Status: spike (v0.1.0.0).** One hard-coded rule, no configuration page yet, not published.
+> **Status: in development (v0.1.0.0).** Resolution is the only criterion so far, there is no
+> configuration page yet, and nothing is published.
 
 ## What it does
 
-When a request comes from outside the networks Jellyfin considers local, the plugin hides every
-media version at or above 4K:
+Rules block media versions. By default one rule blocks everything at or above 4K for clients outside the
+networks Jellyfin considers local:
 
-- an item whose **every** version is 4K is hidden: it disappears from lists, search, latest, next up,
-  genres and collections, and its detail page, images and files answer `404`;
-- an item with several versions (for example 1080p + 2160p) stays visible, but only exposes the
-  allowed versions, in the item details, in `PlaybackInfo` and at streaming time;
+- an item whose **every** version is blocked disappears from lists, search, latest, next up, genres and
+  collections, and its detail page, images and files answer `404`;
+- an item with several versions (for example 1080p + 2160p) stays visible, but only exposes the allowed
+  versions, in the item details, in `PlaybackInfo` and at streaming time;
 - seasons, series and collections whose children are all hidden are hidden too.
 
-A version is "4K" when its width is **>= 3800 px** or its height is **>= 2100 px** (the 4K bucket
-of the Jellyfin core, so a 3840x1600 scope movie counts). Versions with unknown dimensions are allowed.
+The default "4K" is a width **>= 3800 px** or a height **>= 2100 px** (the 4K bucket of the Jellyfin core,
+so a 3840x1600 scope movie counts). Versions with unknown dimensions are allowed.
 
-Local clients are never affected.
+## Zones and rules
+
+A request belongs to one zone: the first custom zone whose subnets contain its address, otherwise `LAN` or
+`Remote` according to the Jellyfin LAN networks. A custom zone therefore replaces them: the default rule
+targets `Remote` and does not apply in a custom zone unless the zone is added to it.
+
+A rule names the zones and users it applies to, and what it blocks. Rules only restrict and add up: a
+version is blocked as soon as one applicable rule blocks it.
+
+Jellyfin serves streams and images without authentication. When a request carries no user:
+
+- for media (streams, files), **every** rule of the zone applies, so that dropping the token never gives
+  more access;
+- for images, only the rules without user exceptions apply, so that posters keep working for the users who
+  are excepted.
 
 ## How it works
 
@@ -32,9 +48,9 @@ The filtering happens in the library queries, not in the JSON responses, so pagi
 | Catalogue | `IItemQueryHelpers` decorator adds a `Where` on returned queries | next up, counts, similar items |
 | Sources | `IMediaSourceManager` decorator | `MediaSources` in DTOs, `PlaybackInfo`, source choice when streaming |
 | Guard | MVC resource filter, answers `404` | hidden item pages and images, blocked `mediaSourceId`, `/Download`, `/File` |
-| Index | `RemoteVersionIndex` | blocked versions, hidden items, reduced SQL exclusion list |
+| Index | `RestrictionIndex` | per set of applicable rules: blocked versions, hidden items, SQL exclusion list |
 
-The index is rebuilt after every library scan and 30 s after the last item change. A remote request
+The index is rebuilt after every library scan and 30 s after the last item change. A request
 arriving before the first build waits for it (fail-closed). About 15 s after startup the plugin
 checks that every hook is in place and logs either `Network Access: all hooks in place` or an explicit error.
 
@@ -42,7 +58,7 @@ checks that every hook is in place and logs either `Network Access: all hooks in
 
 - Jellyfin **12.4** (`targetAbi` 12.4.0.0)
 - .NET 10 SDK to build
-- The remote user must be allowed remote access. What counts as "local" is set in
+- Remote users must be allowed remote access. What counts as "local" is set in
   *Dashboard > Networking > LAN Networks*.
 
 ## Build
@@ -51,12 +67,12 @@ With Nix (provides the .NET 10 SDK, Jellyfin, ffmpeg, jq, curl, sqlite, python):
 
 ```sh
 nix develop        # or use direnv: the repo ships a .envrc
-cd Jellyfin.Plugin.NetworkAccess
 dotnet build -c Release
+dotnet test
 ```
 
-Without Nix, install the .NET 10 SDK and run the same `dotnet build`. The build treats warnings as
-errors (`AnalysisMode=Recommended`).
+Without Nix, install the .NET 10 SDK and run the same commands. The build treats warnings as errors
+(`AnalysisMode=Recommended`, StyleCop).
 
 ## Install
 
@@ -72,20 +88,55 @@ Check the logs for:
 
 ```
 Network Access: all hooks in place
-Network Access index built in ... ms: N videos, X blocked versions, Y hidden items
+Network Access index built in ... ms: N videos
+Network Access profile [rule names]: X blocked versions, Y hidden items, Z ids sent to SQL
 ```
+
+The second line appears on the first request the rules apply to. Configuration mistakes (unknown zone,
+invalid subnet) are logged as errors.
 
 ## Configuration
 
-There is no UI yet. `PluginConfiguration` holds the settings (stored in the plugin XML file):
+There is no UI yet. Settings are stored in the plugin XML file
+(`plugins/configurations/Jellyfin.Plugin.NetworkAccess.xml`), or set through
+`POST /Plugins/3f6c1d2a-8b4e-4c7a-9e51-6d2b7a9c4e10/Configuration`.
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `Enabled` | `true` | Turns the restriction on or off |
-| `BlockFromWidth` | `3800` | Block versions at least this wide |
-| `BlockFromHeight` | `2100` | Block versions at least this tall |
+| `Enabled` | `true` | Turns the restrictions on or off |
+| `Zones` | none | Custom zones: `Name` and `Subnets` (CIDR blocks or addresses) |
+| `Rules` | no 4K when `Remote` | See below |
 | `HideEmptyParents` | `true` | Hide seasons, series and collections with no visible child |
 | `RebuildDebounceSeconds` | `30` | Delay before rebuilding the index after a library change |
+
+| Rule field | Meaning |
+|---|---|
+| `Name`, `Enabled` | Name shown in the logs; on or off |
+| `Zones` | Zones the rule applies in (`LAN`, `Remote` or custom names) |
+| `UserMode`, `Users` | `AllExcept` or `Only` the listed user ids |
+| `MinWidth`, `MinHeight` | Block versions at least this wide or tall (0: not used) |
+
+Example, with a Tailscale zone:
+
+```xml
+<Zones>
+  <NetworkZone>
+    <Name>Tailscale</Name>
+    <Subnets><string>100.64.0.0/10</string></Subnets>
+  </NetworkZone>
+</Zones>
+<Rules>
+  <RestrictionRule>
+    <Name>No 4K away from home</Name>
+    <Enabled>true</Enabled>
+    <Zones><string>Remote</string><string>Tailscale</string></Zones>
+    <UserMode>AllExcept</UserMode>
+    <Users />
+    <MinWidth>3800</MinWidth>
+    <MinHeight>2100</MinHeight>
+  </RestrictionRule>
+</Rules>
+```
 
 ## Testing
 
@@ -96,7 +147,7 @@ real Jellyfin from the dev shell, with state under `.dev/` (git-ignored).
 
 1. `tests/local/make-media.sh <dir>`: generates a tiny synthetic library with ffmpeg (4K only,
    1080p + 4K, 1080p only, 3840x1600, series).
-2. `dotnet build -c Release` in `Jellyfin.Plugin.NetworkAccess`.
+2. `dotnet build -c Release`.
 3. `tests/local/start-server.sh`: copies the plugin and starts Jellyfin.
 4. `tests/local/provision.sh`: runs the setup wizard, creates the libraries and the test user.
 5. `tests/local/set-lan.sh bogus|reset`: sets a bogus LAN subnet (`bogus`) or restores the default
@@ -112,13 +163,13 @@ real Jellyfin from the dev shell, with state under `.dev/` (git-ignored).
 `tests/local/inflate-db.sh <nb 4K> <nb 1080p>` clones movies in the SQLite database to check
 behaviour with tens of thousands of hidden items.
 
-### Harness without a server
+### Unit tests
 
-`tests/SpikeHarness` exercises the index, the decorators, the MVC filter, the DI wiring (no cycle) and
-the ABI checks against `tests/JellyfinStubs`, a copy of the Jellyfin v12.4 signatures:
+`tests/Jellyfin.Plugin.NetworkAccess.Tests` (xUnit, against the real Jellyfin packages) covers the index,
+the rules and zones, the decorators, the guard filter and the DI wiring:
 
 ```sh
-dotnet run --project tests/SpikeHarness -- --bench
+dotnet test
 ```
 
 `tests/bench_sqlite.py` measures the SQL cost of large exclusion lists.
@@ -133,15 +184,14 @@ dotnet run --project tests/SpikeHarness -- --bench
 
 ## Roadmap
 
-Per-zone policies (LAN, WAN, custom CIDR such as Tailscale) by scope (users, libraries) and restriction
-(max resolution, HDR/Dolby Vision, whole libraries, tags); a configuration page with a diagnostic and a
-preview of what a remote client sees; real xUnit tests; CI, a `manifest.json` repository and a license.
+HDR/Dolby Vision, whole libraries and tags as rule criteria; a configuration page with a diagnostic and a
+preview of what a client sees; CI, a `manifest.json` repository and a license.
 
 ## Layout
 
 ```
 Jellyfin.Plugin.NetworkAccess/   the plugin
-  Configuration/  Diagnostics/  Filters/  Index/  Infrastructure/  Interception/  Zones/
-tests/                            harness, stubs, e2e and local environment scripts
+  Configuration/  Diagnostics/  Filters/  Index/  Infrastructure/  Interception/  Policy/  Zones/
+tests/                            unit tests, e2e and local environment scripts
 flake.nix                         dev shell
 ```

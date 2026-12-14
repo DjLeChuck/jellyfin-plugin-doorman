@@ -7,9 +7,9 @@ namespace Jellyfin.Plugin.NetworkAccess.Index;
 
 public class RebuildIndexPostScanTask : ILibraryPostScanTask
 {
-    private readonly RemoteVersionIndex _index;
+    private readonly RestrictionIndex _index;
 
-    public RebuildIndexPostScanTask(RemoteVersionIndex index)
+    public RebuildIndexPostScanTask(RestrictionIndex index)
     {
         _index = index;
     }

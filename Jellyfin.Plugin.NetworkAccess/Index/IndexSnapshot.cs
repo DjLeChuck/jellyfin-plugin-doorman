@@ -6,16 +6,14 @@ namespace Jellyfin.Plugin.NetworkAccess.Index;
 
 public sealed class IndexSnapshot
 {
-    public IndexSnapshot(IEnumerable<Guid> blockedVersionIds, IEnumerable<Guid> hiddenItemIds, IEnumerable<Guid> sqlExcludedIds, int videoCount)
+    public IndexSnapshot(IEnumerable<Guid> blockedVersionIds, IEnumerable<Guid> hiddenItemIds, IEnumerable<Guid> sqlExcludedIds)
     {
         BlockedVersionIds = blockedVersionIds.ToFrozenSet();
         HiddenItemIds = hiddenItemIds.ToFrozenSet();
         SqlExcludedIds = [.. sqlExcludedIds];
-        VideoCount = videoCount;
-        BuiltAtUtc = DateTime.UtcNow;
     }
 
-    public static IndexSnapshot Empty { get; } = new([], [], [], 0);
+    public static IndexSnapshot Empty { get; } = new([], [], []);
 
     public FrozenSet<Guid> BlockedVersionIds { get; }
 
@@ -25,10 +23,6 @@ public sealed class IndexSnapshot
     // Passed as is to InternalItemsQuery.ExcludeItemIds and to EF Core, which both take arrays.
     public Guid[] SqlExcludedIds { get; }
 #pragma warning restore CA1819
-
-    public int VideoCount { get; }
-
-    public DateTime BuiltAtUtc { get; }
 
     public bool IsBlockedVersion(string? id) => Guid.TryParse(id, out var guid) && BlockedVersionIds.Contains(guid);
 

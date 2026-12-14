@@ -5,7 +5,7 @@ using System.Reflection;
 using Jellyfin.Database.Implementations.Entities;
 using Jellyfin.Plugin.NetworkAccess.Index;
 using Jellyfin.Plugin.NetworkAccess.Infrastructure;
-using Jellyfin.Plugin.NetworkAccess.Zones;
+using Jellyfin.Plugin.NetworkAccess.Policy;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -29,14 +29,12 @@ public class ItemQueryHelpersInterceptor : InterceptingProxy<IItemQueryHelpers>
     // (json_each) instead of one SQL parameter per id.
     internal const int SingleParameterThreshold = 256;
 
-    private NetworkZoneResolver _zone = null!;
-    private RemoteVersionIndex _index = null!;
+    private AccessPolicy _policy = null!;
 
-    public static IItemQueryHelpers Wrap(IItemQueryHelpers inner, NetworkZoneResolver zone, RemoteVersionIndex index)
+    public static IItemQueryHelpers Wrap(IItemQueryHelpers inner, AccessPolicy policy)
         => InterceptingProxy.Create<IItemQueryHelpers, ItemQueryHelpersInterceptor>(inner, p =>
         {
-            p._zone = zone;
-            p._index = index;
+            p._policy = policy;
         });
 
     internal static IQueryable<BaseItemEntity> Restrict(IQueryable<BaseItemEntity> query, IndexSnapshot snapshot)
@@ -63,15 +61,19 @@ public class ItemQueryHelpersInterceptor : InterceptingProxy<IItemQueryHelpers>
 
         if (result is IQueryable<BaseItemEntity> query
             && FilteredMethods.Contains(method.Name)
-            && IsUserScoped(args)
-            && _zone.IsRestrictedRequest())
+            && QueryUser(args) is { } userId)
         {
-            return Restrict(query, _index.Current);
+            return Restrict(query, _policy.Current(userId));
         }
 
         return result;
     }
 
-    private static bool IsUserScoped(object?[] args)
-        => args.Any(a => a is InternalItemsQuery { User: not null } or User);
+    private static Guid? QueryUser(object?[] args)
+        => args.Select(a => a switch
+        {
+            InternalItemsQuery { User: { } user } => user.Id,
+            User user => user.Id,
+            _ => (Guid?)null,
+        }).FirstOrDefault(id => id is not null);
 }

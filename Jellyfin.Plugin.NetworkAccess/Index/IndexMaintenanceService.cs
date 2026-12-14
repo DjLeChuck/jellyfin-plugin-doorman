@@ -7,6 +7,7 @@ using Jellyfin.Plugin.NetworkAccess.Interception;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Persistence;
+using MediaBrowser.Model.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -18,14 +19,14 @@ public sealed class IndexMaintenanceService : IHostedService, IDisposable
     private static readonly TimeSpan _initialDelay = TimeSpan.FromSeconds(15);
 
     private readonly ILibraryManager _libraryManager;
-    private readonly RemoteVersionIndex _index;
+    private readonly RestrictionIndex _index;
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<IndexMaintenanceService> _logger;
     private readonly CancellationTokenSource _stopping = new();
 
     public IndexMaintenanceService(
         ILibraryManager libraryManager,
-        RemoteVersionIndex index,
+        RestrictionIndex index,
         IServiceProvider serviceProvider,
         ILogger<IndexMaintenanceService> logger)
     {
@@ -40,6 +41,10 @@ public sealed class IndexMaintenanceService : IHostedService, IDisposable
         _libraryManager.ItemAdded += OnLibraryChanged;
         _libraryManager.ItemUpdated += OnLibraryChanged;
         _libraryManager.ItemRemoved += OnLibraryChanged;
+        if (Plugin.Instance is { } plugin)
+        {
+            plugin.ConfigurationChanged += OnConfigurationChanged;
+        }
 
         // Not awaited: startup must not wait for the first index build.
         _ = Task.Run(InitializeAsync, CancellationToken.None);
@@ -51,6 +56,11 @@ public sealed class IndexMaintenanceService : IHostedService, IDisposable
         _libraryManager.ItemAdded -= OnLibraryChanged;
         _libraryManager.ItemUpdated -= OnLibraryChanged;
         _libraryManager.ItemRemoved -= OnLibraryChanged;
+        if (Plugin.Instance is { } plugin)
+        {
+            plugin.ConfigurationChanged -= OnConfigurationChanged;
+        }
+
         _stopping.Cancel();
         return Task.CompletedTask;
     }
@@ -58,6 +68,8 @@ public sealed class IndexMaintenanceService : IHostedService, IDisposable
     public void Dispose() => _stopping.Dispose();
 
     private void OnLibraryChanged(object? sender, ItemChangeEventArgs e) => _index.ScheduleRebuild();
+
+    private void OnConfigurationChanged(object? sender, BasePluginConfiguration e) => _index.RebuildSoon();
 
     private async Task InitializeAsync()
     {

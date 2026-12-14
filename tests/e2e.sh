@@ -108,6 +108,8 @@ stream() {
 
 stream "Mixed stream, 4K source" "/Videos/$MIXED/stream?static=true&mediaSourceId=$MIXED_4K"
 stream "Mixed stream, no source" "/Videos/$MIXED/stream?static=true"
+# Jellyfin serves streams without a token: dropping it must not give more.
+row "Anonymous stream, 4K source" "$(curl -s -o /dev/null -w '%{http_code}' -r 0-0 "$JF_URL/Videos/$MIXED/stream?static=true&mediaSourceId=$MIXED_4K")"
 row "Download 4K version" "$(code "/Items/$MIXED_4K/Download")"
 row "Download 4K-only movie" "$(code "/Items/$UHD_ONLY/Download")"
 
