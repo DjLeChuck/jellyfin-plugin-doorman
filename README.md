@@ -105,6 +105,9 @@ real Jellyfin from the dev shell, with state under `.dev/` (git-ignored).
    `JF_URL=http://<lan-ip>:8096`).
 6. `tests/e2e.sh`: checks catalogue, direct access and playback. Run it once as local and once as
    remote, with `JF_URL`, `JF_USER`, `JF_PASS`, `UHD_ONLY`, `MIXED`, `MIXED_4K` and `SEARCH` set.
+   For SSO accounts, set `JF_TOKEN` (that user's access token, not an API key) instead of the name and
+   password. The script fails if a stream serves a file that is not among the sources offered to the client,
+   or if a home screen row lists an item the client cannot open.
 
 `tests/local/inflate-db.sh <nb 4K> <nb 1080p>` clones movies in the SQLite database to check
 behaviour with tens of thousands of hidden items.

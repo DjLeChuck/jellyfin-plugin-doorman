@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-for v in JF_URL JF_USER JF_PASS UHD_ONLY MIXED MIXED_4K SEARCH; do
+# Authenticate with JF_TOKEN (an existing user token, for SSO accounts) or with JF_USER + JF_PASS.
+required=(JF_URL UHD_ONLY MIXED MIXED_4K SEARCH)
+[[ -n "${JF_TOKEN:-}" ]] || required+=(JF_USER JF_PASS)
+for v in "${required[@]}"; do
     if [[ -z "${!v:-}" ]]; then
         echo "Missing variable: $v" >&2
         exit 1
@@ -9,22 +12,35 @@ for v in JF_URL JF_USER JF_PASS UHD_ONLY MIXED MIXED_4K SEARCH; do
 done
 
 client='MediaBrowser Client="na-e2e", Device="cli", DeviceId="na-e2e", Version="0.1"'
-auth=$(curl -s -X POST "$JF_URL/Users/AuthenticateByName" \
-    -H "Authorization: $client" -H 'Content-Type: application/json' \
-    -d "$(printf '{"Username":"%s","Pw":"%s"}' "$JF_USER" "$JF_PASS")")
-token=$(jq -r .AccessToken <<<"$auth")
-uid=$(jq -r .User.Id <<<"$auth")
-if [[ "$token" == null ]]; then
-    echo "Authentication failed" >&2
-    exit 1
+token=${JF_TOKEN:-}
+if [[ -z "$token" ]]; then
+    token=$(curl -s -X POST "$JF_URL/Users/AuthenticateByName" \
+        -H "Authorization: $client" -H 'Content-Type: application/json' \
+        -d "$(jq -cn --arg u "$JF_USER" --arg p "$JF_PASS" '{Username: $u, Pw: $p}')" | jq -r .AccessToken) || token=
 fi
 
 h="Authorization: $client, Token=\"$token\""
+
+# Also rejects API keys: they carry no user, so the catalogue would not be filtered.
+uid=$(curl -sf -H "$h" "$JF_URL/Users/Me" | jq -r .Id) || uid=
+if [[ -z "$uid" || "$uid" == null ]]; then
+    echo "Authentication failed" >&2
+    exit 1
+fi
 
 get() { curl -s -H "$h" "$JF_URL$1"; }
 
 # A one-byte range keeps the check cheap on stream and download endpoints.
 code() { curl -s -o /dev/null -w '%{http_code}' -H "$h" -r 0-0 "$JF_URL$1"; }
+
+# Status and full size of the file behind a stream URL, from Content-Range (or Content-Length).
+served() {
+    curl -s -D - -o /dev/null -H "$h" -r 0-0 "$JF_URL$1" | tr -d '\r' | awk '
+        /^HTTP\// { status = $2 }
+        tolower($1) == "content-range:" { split($NF, r, "/"); total = r[2] }
+        tolower($1) == "content-length:" { length_ = $2 }
+        END { print status, (total != "" ? total : (status == 200 ? length_ : "-")) }'
+}
 
 row() { printf '%-36s: %s\n' "$1" "$2"; }
 
@@ -35,17 +51,67 @@ row "4K-only movie in Latest" "$(get "/Items/Latest?userId=$uid&Limit=200" | jq 
 row "Search \"$SEARCH\"" "$(get "/Search/Hints?userId=$uid&searchTerm=$SEARCH" | jq --arg id "$UHD_ONLY" '[.SearchHints[] | select(.Id == $id)] | length')"
 row "NextUp (count)" "$(get "/Shows/NextUp?userId=$uid&Limit=200" | jq .TotalRecordCount)"
 
+# The home screen rows, queried per library as the web client does. Whatever the zone, a listed item
+# must be one this client can open.
+echo "== Home rows"
+broken=0
+home_row() {
+    local ids id name status bad=0 total=0
+    ids=$(get "$2" | jq -r '(if type == "array" then . else .Items end)[] | [.Id, ((.SeriesName // "") + " " + .Name)] | @tsv')
+    while IFS=$'\t' read -r id name; do
+        [[ -n "$id" ]] || continue
+        total=$((total + 1))
+        status=$(code "/Items/$id?userId=$uid")
+        if [[ "$status" != 20? ]]; then
+            bad=$((bad + 1))
+            echo "  listed but $status: $name ($id)"
+        fi
+    done <<<"$ids"
+    broken=$((broken + bad))
+    row "$1" "$total listed, $bad inaccessible"
+}
+
+home_row "Next up" "/Shows/NextUp?userId=$uid&Limit=50"
+home_row "Continue watching" "/UserItems/Resume?userId=$uid&Limit=50&MediaTypes=Video"
+while IFS=$'\t' read -r view name; do
+    home_row "Latest in $name" "/Items/Latest?userId=$uid&ParentId=$view&Limit=50"
+done < <(get "/UserViews?userId=$uid" | jq -r '.Items[] | select(.CollectionType != "boxsets" and .CollectionType != "playlists") | [.Id, .Name] | @tsv')
+
 echo "== Direct access"
 row "GET /Items/{4K-only}" "$(code "/Items/$UHD_ONLY?userId=$uid")"
 if [[ -n "${COLLECTION:-}" ]]; then
     row "GET /Items/{4K collection}" "$(code "/Items/$COLLECTION?userId=$uid")"
     row "4K collection in BoxSets" "$(get "/Items?userId=$uid&Recursive=true&IncludeItemTypes=BoxSet" | jq --arg id "$COLLECTION" '[.Items[] | select(.Id == $id)] | length')"
 fi
-row "Mixed movie sources (item)" "$(get "/Items/$MIXED?userId=$uid" | jq '.MediaSources | length')"
+sources=$(get "/Items/$MIXED?userId=$uid" | jq -c '.MediaSources // []')
+row "Mixed movie sources (item)" "$(jq length <<<"$sources")"
 row "Mixed movie sources (PlaybackInfo)" "$(curl -s -X POST -H "$h" -H 'Content-Type: application/json' -d '{}' "$JF_URL/Items/$MIXED/PlaybackInfo?userId=$uid" | jq '.MediaSources | length')"
 
 echo "== Playback"
-row "Mixed stream, 4K source" "$(code "/Videos/$MIXED/stream?static=true&mediaSourceId=$MIXED_4K")"
-row "Mixed stream, no source" "$(code "/Videos/$MIXED/stream?static=true")"
+# Whatever the zone, a served file must be one of the sources this client is offered. A status code
+# alone would not tell a 1080p file from the 4K one.
+leaks=0
+stream() {
+    local status size name
+    read -r status size < <(served "$2")
+    if [[ "$status" != 20? ]]; then
+        row "$1" "$status"
+        return
+    fi
+    name=$(jq -r --arg size "$size" 'map(select((.Size | tostring) == $size))[0].Name // empty' <<<"$sources")
+    if [[ -z "$name" ]]; then
+        leaks=$((leaks + 1))
+        name="LEAK? not an offered source"
+    fi
+    row "$1" "$status, $size bytes ($name)"
+}
+
+stream "Mixed stream, 4K source" "/Videos/$MIXED/stream?static=true&mediaSourceId=$MIXED_4K"
+stream "Mixed stream, no source" "/Videos/$MIXED/stream?static=true"
 row "Download 4K version" "$(code "/Items/$MIXED_4K/Download")"
 row "Download 4K-only movie" "$(code "/Items/$UHD_ONLY/Download")"
+
+if ((leaks > 0 || broken > 0)); then
+    echo "FAILED: $leaks stream(s) served a file that is not offered, $broken listed item(s) inaccessible" >&2
+    exit 1
+fi
