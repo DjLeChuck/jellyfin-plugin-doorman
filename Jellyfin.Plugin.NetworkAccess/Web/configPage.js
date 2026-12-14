@@ -35,6 +35,7 @@ const strings = {
         noLimit: 'No library selected: the rule applies to all of them.',
         noSize: 'Give a width or a height, otherwise this rule blocks nothing.',
         unknown: 'Unknown', save: 'Save',
+        sumOff: 'disabled', sumHides: 'hides {0}', sumFrom: '{0} blocked', sumOnly: 'only {0}', sumExcept: 'except {0}',
         fixZones: 'Fix the zones before saving.',
         EmptyName: 'Give the zone a name.',
         ReservedName: '{0} is a built-in zone, choose another name.',
@@ -75,6 +76,7 @@ const strings = {
         noLimit: 'Aucune biblioth\u00e8que choisie : la r\u00e8gle s\u2019applique \u00e0 toutes.',
         noSize: 'Indiquez une largeur ou une hauteur, sinon cette r\u00e8gle ne bloque rien.',
         unknown: 'Inconnu', save: 'Enregistrer',
+        sumOff: 'd\u00e9sactiv\u00e9e', sumHides: 'masque {0}', sumFrom: '{0} bloqu\u00e9', sumOnly: 'seulement {0}', sumExcept: 'sauf {0}',
         fixZones: 'Corrigez les zones avant d\u2019enregistrer.',
         EmptyName: 'Donnez un nom \u00e0 la zone.',
         ReservedName: '{0} est une zone int\u00e9gr\u00e9e, choisissez un autre nom.',
@@ -208,6 +210,8 @@ const report = (preview) => {
 
 export default function (view) {
     let configuration;
+    // Rules unfolded by the user: a re-render must not fold them again.
+    let openRules = new WeakSet();
     let libraries = [];
     let users = [];
 
@@ -275,13 +279,50 @@ export default function (view) {
         }
 
         element.querySelector('.na-warning').innerHTML = warnings.map((w) => `<p style="color: #f0a020">${escapeHtml(w)}</p>`).join('');
+        summarize(element, warnings.length > 0);
+    };
+
+    // One line telling the rules apart while folded.
+    const summarize = (element, hasWarning) => {
+        const names = (group) => Array.from(element.querySelectorAll(`[data-group="${group}"]:checked`), (c) => c.dataset.label).join(', ');
+        const parts = [names('zone')];
+
+        const users = names('user');
+        if (element.querySelector('.na-userMode').value === 'Only') {
+            parts.push(t('sumOnly', users || t('none')));
+        } else if (users) {
+            parts.push(t('sumExcept', users));
+        }
+
+        const libraryNames = element.querySelector('.na-libraries').style.display === 'none' ? '' : names('library');
+        if (element.querySelector('.na-block').value === 'hide') {
+            parts.push(t('sumHides', libraryNames || t('none')));
+        } else {
+            const preset = presets[element.querySelector('.na-preset').value];
+            const size = preset
+                ? t('andAbove', preset.label)
+                : `\u2265 ${element.querySelector('.na-minWidth').value || 0} \u00d7 ${element.querySelector('.na-minHeight').value || 0}`;
+            parts.push(t('sumFrom', size), libraryNames);
+        }
+
+        if (!element.querySelector('.na-ruleEnabled').checked) {
+            parts.push(t('sumOff'));
+        }
+
+        element.querySelector('.na-ruleTitle').textContent =
+            (hasWarning ? '\u26a0 ' : '') + (element.querySelector('.na-ruleName').value.trim() || t('newRule'));
+        element.querySelector('.na-ruleSummary').textContent = parts.filter(Boolean).join(' \u00b7 ');
     };
 
     const renderRules = () => {
         const zoneOptions = zoneNames().map((z) => ({ value: z, label: z }));
         find('.na-rules').innerHTML = configuration.Rules.map((rule, i) => `
-            <div class="paperList" style="padding: 1em; margin-bottom: 1em" data-rule="${i}">
-                <label class="checkboxContainer">
+            <details class="paperList" style="padding: 1em; margin-bottom: 1em" data-rule="${i}" ${openRules.has(rule) ? 'open' : ''}>
+                <summary style="cursor: pointer">
+                    <b class="na-ruleTitle"></b>
+                    <div class="na-ruleSummary" style="opacity: .7; margin-top: .3em"></div>
+                </summary>
+                <label class="checkboxContainer" style="margin-top: 1em">
                     <input is="emby-checkbox" type="checkbox" class="na-ruleEnabled" ${rule.Enabled ? 'checked' : ''}>
                     <span>${escapeHtml(t('enabled'))}</span>
                 </label>
@@ -323,7 +364,7 @@ export default function (view) {
                 <div class="na-libraries">${picker('library', '', '', libraries, rule.Libraries)}</div>
                 <div class="na-warning"></div>
                 <button is="emby-button" type="button" class="raised na-removeRule"><span>${escapeHtml(t('removeRule'))}</span></button>
-            </div>`).join('');
+            </details>`).join('');
         view.querySelectorAll('[data-rule]').forEach(refreshRule);
     };
 
@@ -353,6 +394,12 @@ export default function (view) {
 
         view.querySelectorAll('[data-rule]').forEach((element) => {
             const rule = configuration.Rules[Number(element.dataset.rule)];
+            if (element.open) {
+                openRules.add(rule);
+            } else {
+                openRules.delete(rule);
+            }
+
             const checked = (group) => Array.from(element.querySelectorAll(`[data-group="${group}"]:checked`), (c) => c.value);
             rule.Enabled = element.querySelector('.na-ruleEnabled').checked;
             rule.Name = element.querySelector('.na-ruleName').value.trim();
@@ -440,6 +487,7 @@ export default function (view) {
                 ApiClient.getUsers()
             ]);
             configuration = config;
+            openRules = new WeakSet(config.Rules.length === 1 ? config.Rules : []);
             ruleNames = new WeakMap();
             configuration.Zones.forEach((zone) => {
                 if (isFree(zone.Name, zone)) {
@@ -481,10 +529,12 @@ export default function (view) {
         } else if (has('na-removeZone')) {
             configuration.Zones.splice(Number(button.closest('[data-zone]').dataset.zone), 1);
         } else if (has('na-addRule')) {
-            configuration.Rules.push({
+            const rule = {
                 Name: t('newRule'), Enabled: true, Zones: ['Remote'], UserMode: 'AllExcept',
                 Users: [], Libraries: [], MinWidth: uhd.width, MinHeight: uhd.height
-            });
+            };
+            configuration.Rules.push(rule);
+            openRules.add(rule);
         } else {
             configuration.Rules.splice(Number(button.closest('[data-rule]').dataset.rule), 1);
         }
