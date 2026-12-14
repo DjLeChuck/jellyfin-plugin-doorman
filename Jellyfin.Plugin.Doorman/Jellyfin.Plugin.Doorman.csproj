@@ -36,6 +36,12 @@
     <EmbeddedResource Include="Web\configPage.js" />
   </ItemGroup>
 
+  <!-- Installed next to the DLL: the server only finds the image of a manually installed plugin through meta.json. -->
+  <ItemGroup>
+    <None Update="meta.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\images\banner.png" Link="logo.png" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="Jellyfin.Plugin.Doorman.Tests" />
   </ItemGroup>

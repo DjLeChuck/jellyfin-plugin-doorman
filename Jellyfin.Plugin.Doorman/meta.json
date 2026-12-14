@@ -1,0 +1,13 @@
+{
+  "guid": "3f6c1d2a-8b4e-4c7a-9e51-6d2b7a9c4e10",
+  "name": "Doorman",
+  "description": "Hide media versions depending on the client's network zone and user.",
+  "overview": "Hide media versions depending on the client's network zone and user.",
+  "owner": "DjLeChuck",
+  "category": "General",
+  "version": "0.1.0.0",
+  "targetAbi": "12.4.0.0",
+  "imagePath": "logo.png",
+  "status": "Active",
+  "autoUpdate": false
+}

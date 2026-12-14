@@ -98,12 +98,14 @@ Without Nix, install the .NET 10 SDK and run the same commands. The build treats
 
 ## Install
 
-Copy the DLL into the Jellyfin plugin folder, then restart the server:
+Copy the DLL, `meta.json` and `logo.png` (all from the build output) into the Jellyfin plugin folder, then
+restart the server. Without the last two the plugin works, but has no image in the dashboard.
 
 ```sh
 dest=/path/to/jellyfin/data/plugins/Doorman_0.1.0.0
 mkdir -p "$dest"
-cp Jellyfin.Plugin.Doorman/bin/Release/net10.0/Jellyfin.Plugin.Doorman.dll "$dest/"
+out=Jellyfin.Plugin.Doorman/bin/Release/net10.0
+cp "$out/Jellyfin.Plugin.Doorman.dll" "$out/meta.json" "$out/logo.png" "$dest/"
 ```
 
 Check the logs for:
@@ -246,7 +248,7 @@ Tags as a rule criterion; CI, a `manifest.json` repository and a license.
 
 ```
 Jellyfin.Plugin.Doorman/   the plugin
-images/                    logo (SVG and 512 px PNG)
+images/                    logo, and the 16:9 banner installed as logo.png
   Api/  Configuration/  Diagnostics/  Filters/  Index/  Infrastructure/  Interception/  Policy/  Web/  Zones/
 tests/                            unit tests, e2e and local environment scripts
 flake.nix                         dev shell

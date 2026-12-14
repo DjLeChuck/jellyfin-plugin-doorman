@@ -105,7 +105,7 @@ tests/
 - Code, comments, commit messages and docs are in English.
 - Commits follow Conventional Commits (`feat:`, `fix(scope):`, `test:`, `build:`), with a body that explains the why
   when the change is not obvious. Commit only when asked.
-- Keep `build.yaml`, the csproj `Version` and `Plugin.cs` (`Id`, `Name`) consistent. The GUID must never change.
+- Keep `build.yaml`, `meta.json`, the csproj `Version` and `Plugin.cs` (`Id`, `Name`) consistent. The GUID must never change.
 - `Jellyfin.*` package versions (12.4.0) and `targetAbi` track the server version: change them together.
 
 ## Pitfalls
