@@ -42,6 +42,10 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
             serviceCollection,
             (sp, inner) => MediaSourceManagerInterceptor.Wrap(inner, sp.GetRequiredService<AccessPolicy>()));
 
+        Decorate<IUserViewManager>(
+            serviceCollection,
+            (sp, inner) => UserViewManagerInterceptor.Wrap(inner, sp.GetRequiredService<AccessPolicy>()));
+
         serviceCollection.AddSingleton<AccessGuardFilter>();
         // PostConfigure, not Configure: plugins register before AddJellyfinApi, so a Configure would run
         // before the MVC setup and the filter would be lost.
@@ -70,6 +74,11 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
                      nameof(IMediaSourceManager.GetMediaSource)))
         {
             DecorationStatus.Report($"IMediaSourceManager.{missing}", "method not found, Jellyfin ABI changed");
+        }
+
+        foreach (var missing in InterceptingProxy.FindMissingMethods<IUserViewManager>(nameof(IUserViewManager.GetUserViews)))
+        {
+            DecorationStatus.Report($"IUserViewManager.{missing}", "method not found, Jellyfin ABI changed");
         }
     }
 }

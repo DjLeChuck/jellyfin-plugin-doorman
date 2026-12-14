@@ -43,6 +43,13 @@ public class GuardFilterTests
         Assert.NotNull(Deny("/Videos/x/y/Subtitles/0/Stream.srt", [("routeItemId", Mixed.ToString()), ("routeMediaSourceId", Mixed.ToString("N"))]));
     }
 
+    [Fact]
+    public void ListingAHiddenParentIsDenied()
+    {
+        Assert.NotNull(Deny("/Genres", [], $"?parentId={_library.Series4K:N}"));
+        Assert.Null(Deny("/Genres", [], $"?parentId={_library.SeriesMixed:N}"));
+    }
+
     [Theory]
     [InlineData("/Videos/x/stream", true)]
     [InlineData("/Items/x/Images/Primary", false)]

@@ -94,13 +94,21 @@ public sealed class RestrictionIndex : IDisposable
 
     // A dimension of 0 means unknown (not probed yet): the version stays allowed.
     internal static bool IsBlocked(VideoFacts video, IReadOnlyList<RestrictionRule> rules)
-        => rules.Any(r => (r.MinWidth > 0 && video.Width >= r.MinWidth) || (r.MinHeight > 0 && video.Height >= r.MinHeight));
+        => rules.Any(r => (r.Libraries.Length == 0 || r.Libraries.Any(video.Libraries.Contains))
+            && (HidesLibraries(r)
+                || (r.MinWidth > 0 && video.Width >= r.MinWidth)
+                || (r.MinHeight > 0 && video.Height >= r.MinHeight)));
+
+    // A rule naming libraries without any criterion on versions hides them whole.
+    internal static bool HidesLibraries(RestrictionRule rule)
+        => rule.Libraries.Length > 0 && rule.MinWidth <= 0 && rule.MinHeight <= 0;
 
     internal static IndexSnapshot Compute(
         IReadOnlyCollection<VideoFacts> videos,
         IReadOnlyDictionary<Guid, IReadOnlyList<Guid>> collections,
         IReadOnlyList<RestrictionRule> rules,
-        bool hideEmptyParents)
+        bool hideEmptyParents,
+        IReadOnlyDictionary<Guid, IReadOnlyList<Guid>>? libraryFolders = null)
     {
         var blocked = new HashSet<Guid>();
         var hidden = new HashSet<Guid>();
@@ -157,6 +165,18 @@ public sealed class RestrictionIndex : IDisposable
             }
         }
 
+        // The library itself, and the folders behind it, are not videos: listed here so that they cannot be
+        // opened either.
+        foreach (var libraryId in rules.Where(HidesLibraries).SelectMany(r => r.Libraries))
+        {
+            if (libraryFolders is not null && libraryFolders.TryGetValue(libraryId, out var folders))
+            {
+                Guid[] ids = [libraryId, .. folders];
+                hidden.UnionWith(ids);
+                sql.UnionWith(ids);
+            }
+        }
+
         return new IndexSnapshot(blocked, hidden, sql);
     }
 
@@ -175,7 +195,7 @@ public sealed class RestrictionIndex : IDisposable
     private IndexSnapshot ComputeProfile(IndexData data, int[] profile)
     {
         var rules = profile.Select(i => data.Configuration.Rules[i]).ToArray();
-        var snapshot = Compute(data.Videos, data.Collections, rules, data.Configuration.HideEmptyParents);
+        var snapshot = Compute(data.Videos, data.Collections, rules, data.Configuration.HideEmptyParents, data.LibraryFolders);
         if (_logger.IsEnabled(LogLevel.Information))
         {
             var names = string.Join(", ", rules.Select(r => r.Name));
@@ -191,6 +211,7 @@ public sealed class RestrictionIndex : IDisposable
         // (IItemRepository decorator -> index -> ILibraryManager -> IItemRepository).
         // These queries carry no User, so the decorators let them through unfiltered.
         var libraryManager = _serviceProvider.GetRequiredService<ILibraryManager>();
+        var (libraryFolders, videoLibraries) = BuildLibraries(libraryManager, configuration);
         var videos = libraryManager.GetItemList(new InternalItemsQuery
         {
             MediaTypes = [MediaType.Video],
@@ -207,7 +228,10 @@ public sealed class RestrictionIndex : IDisposable
             // row here, as in the core's own queries that want all versions.
             GroupByPresentationUniqueKey = false,
             DtoOptions = new DtoOptions(false),
-        }).OfType<Video>().Select(VideoFacts.From).ToList();
+        }).OfType<Video>()
+            .Select(VideoFacts.From)
+            .Select(v => videoLibraries.TryGetValue(v.Id, out var libraries) ? v with { Libraries = libraries } : v)
+            .ToList();
 
         var collections = new Dictionary<Guid, IReadOnlyList<Guid>>();
         if (configuration.HideEmptyParents)
@@ -227,7 +251,60 @@ public sealed class RestrictionIndex : IDisposable
             }
         }
 
-        return new IndexData(videos, collections, configuration);
+        return new IndexData(videos, collections, libraryFolders, configuration);
+    }
+
+    // For each library named by a rule: its physical folders, and the videos they hold.
+    private (Dictionary<Guid, IReadOnlyList<Guid>> Folders, Dictionary<Guid, List<Guid>> VideoLibraries) BuildLibraries(
+        ILibraryManager libraryManager,
+        PluginConfiguration configuration)
+    {
+        var folders = new Dictionary<Guid, IReadOnlyList<Guid>>();
+        var videoLibraries = new Dictionary<Guid, List<Guid>>();
+        foreach (var rule in configuration.Rules.Where(r => r.Enabled))
+        {
+            foreach (var libraryId in rule.Libraries.Where(id => !folders.ContainsKey(id)))
+            {
+                if (libraryManager.GetItemById(libraryId) is not CollectionFolder library)
+                {
+                    // A stale or mistyped id would silently leave the library open.
+                    Log.ConfigurationProblem(_logger, $"rule '{rule.Name}': unknown library '{libraryId}'");
+                    continue;
+                }
+
+                folders[libraryId] = library.PhysicalFolderIds;
+
+                // An empty TopParentIds would not restrict the query at all.
+                if (library.PhysicalFolderIds.Length == 0)
+                {
+                    continue;
+                }
+
+                var videoIds = libraryManager.GetItemIds(new InternalItemsQuery
+                {
+                    TopParentIds = library.PhysicalFolderIds,
+                    MediaTypes = [MediaType.Video],
+                    IsFolder = false,
+                    Recursive = true,
+                    // Same reasons as for the main query below: every version counts.
+                    IncludeAlternateVersions = true,
+                    IncludeOwnedItems = true,
+                    GroupByPresentationUniqueKey = false,
+                });
+
+                foreach (var videoId in videoIds)
+                {
+                    if (!videoLibraries.TryGetValue(videoId, out var libraries))
+                    {
+                        videoLibraries[videoId] = libraries = [];
+                    }
+
+                    libraries.Add(libraryId);
+                }
+            }
+        }
+
+        return (folders, videoLibraries);
     }
 
     private void SafeRebuild()
@@ -249,6 +326,7 @@ public sealed class RestrictionIndex : IDisposable
 internal sealed record IndexData(
     IReadOnlyList<VideoFacts> Videos,
     IReadOnlyDictionary<Guid, IReadOnlyList<Guid>> Collections,
+    IReadOnlyDictionary<Guid, IReadOnlyList<Guid>> LibraryFolders,
     PluginConfiguration Configuration)
 {
     public ConcurrentDictionary<string, Lazy<IndexSnapshot>> Snapshots { get; } = new(StringComparer.Ordinal);

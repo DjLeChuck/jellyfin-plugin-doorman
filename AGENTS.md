@@ -5,8 +5,8 @@ Guidance for AI coding agents working in this repository. See `README.md` for wh
 ## Project
 
 Jellyfin 12.4 plugin (C#, .NET 10) that hides media versions depending on the client's network zone and user.
-Zones and rules are in place with resolution as the only criterion; libraries, HDR/Dolby Vision, tags and the
-configuration page are still to come. The goal is a robust, shareable plugin.
+Zones and rules are in place with resolution and libraries as criteria; HDR/Dolby Vision, tags and the
+configuration page are still to come. Only videos are in scope. The goal is a robust, shareable plugin.
 
 ## Environment
 
@@ -39,7 +39,7 @@ Jellyfin.Plugin.NetworkAccess/
   Zones/           NetworkZoneResolver: which zone is this request from?
   Policy/          RuleSelector (which rules apply), AccessPolicy (what this request may not see)
   Index/           RestrictionIndex + IndexSnapshot, IndexMaintenanceService, RebuildIndexPostScanTask
-  Interception/    decorators of IItemRepository, IItemQueryHelpers, IMediaSourceManager
+  Interception/    decorators of IItemRepository, IItemQueryHelpers, IMediaSourceManager, IUserViewManager
   Filters/         AccessGuardFilter (MVC resource filter, answers 404)
   Infrastructure/  InterceptingProxy (DispatchProxy), ServiceCollectionDecoration, DatabaseOptionsConfiguration,
                    ExpressionReferenceFinder
@@ -72,6 +72,9 @@ tests/
 - **The MVC filter is registered with `PostConfigure<MvcOptions>`.** `Configure` would run before `AddJellyfinApi`
   and the filter would be lost.
 - **Answer 404, not 403**, so the existence of an item is not confirmed.
+- **A rule with libraries and no criterion hides them whole**: the videos, plus the library and its physical
+  folders. "My Media" is built in memory, hence the `IUserViewManager` decorator. An item does not know its
+  library: the index queries each library named by a rule through `TopParentIds`.
 - **A version is blocked** when an applicable rule blocks it; unknown dimensions (0) are allowed. **An item is
   hidden** when all its versions are blocked; seasons, series and BoxSets with no visible child are hidden too.
 - **The index must see alternate versions** (`IncludeAlternateVersions = true`, `GroupByPresentationUniqueKey = false`,

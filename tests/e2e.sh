@@ -113,6 +113,24 @@ row "Anonymous stream, 4K source" "$(curl -s -o /dev/null -w '%{http_code}' -r 0
 row "Download 4K version" "$(code "/Items/$MIXED_4K/Download")"
 row "Download 4K-only movie" "$(code "/Items/$UHD_ONLY/Download")"
 
+# A library hidden by a rule: all of these are non-zero or 20x on the LAN, and zero or 404 where it is hidden.
+if [[ -n "${HIDDEN_LIB:-}" ]]; then
+    echo "== Hidden library"
+    count() { get "$1" | jq --arg v "$2" "[$3 | select(. == \$v)] | length"; }
+    row "Library in My Media" "$(count "/UserViews?userId=$uid" "$HIDDEN_LIB" '.Items[].Id')"
+    row "Video in /Items" "$(count "/Items?userId=$uid&Recursive=true&IncludeItemTypes=Video" "$HIDDEN_ITEM" '.Items[].Id')"
+    row "Video in Latest" "$(count "/Items/Latest?userId=$uid&Limit=200" "$HIDDEN_ITEM" '.[].Id')"
+    row "Search \"$HIDDEN_SEARCH\"" "$(count "/Search/Hints?userId=$uid&searchTerm=$HIDDEN_SEARCH" "$HIDDEN_ITEM" '.SearchHints[].Id')"
+    row "Genre \"$HIDDEN_GENRE\"" "$(count "/Genres?userId=$uid" "$HIDDEN_GENRE" '.Items[].Name')"
+    row "GET /Items/{library}" "$(code "/Items/$HIDDEN_LIB?userId=$uid")"
+    row "GET /Items?parentId={library}" "$(code "/Items?userId=$uid&parentId=$HIDDEN_LIB")"
+    row "GET /Items/{video}" "$(code "/Items/$HIDDEN_ITEM?userId=$uid")"
+    row "Stream video" "$(code "/Videos/$HIDDEN_ITEM/stream?static=true")"
+    row "Anonymous stream" "$(curl -s -o /dev/null -w '%{http_code}' -r 0-0 "$JF_URL/Videos/$HIDDEN_ITEM/stream?static=true")"
+    row "Download video" "$(code "/Items/$HIDDEN_ITEM/Download")"
+    row "Anonymous library image" "$(curl -s -o /dev/null -w '%{http_code}' "$JF_URL/Items/$HIDDEN_LIB/Images/Primary")"
+fi
+
 if ((leaks > 0 || broken > 0)); then
     echo "FAILED: $leaks stream(s) served a file that is not offered, $broken listed item(s) inaccessible" >&2
     exit 1

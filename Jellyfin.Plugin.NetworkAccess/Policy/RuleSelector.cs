@@ -64,7 +64,7 @@ public static class RuleSelector
                 problems.Add($"rule '{rule.Name}' has no zone and never applies");
             }
 
-            if (rule.MinWidth <= 0 && rule.MinHeight <= 0)
+            if (rule.MinWidth <= 0 && rule.MinHeight <= 0 && rule.Libraries.Length == 0)
             {
                 problems.Add($"rule '{rule.Name}' has no criterion and blocks nothing");
             }

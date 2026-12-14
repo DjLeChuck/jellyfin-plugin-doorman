@@ -70,6 +70,13 @@ public class AccessGuardFilter : IAsyncResourceFilter
             }
         }
 
+        // Listing the content of a hidden item would still give away what the query does not exclude, such as
+        // the genres of a hidden library.
+        if (query.TryGetValue("parentId", out var parentId) && snapshot.IsHidden(parentId.ToString()))
+        {
+            return "hidden parent";
+        }
+
         // The id of a blocked version can come from the route or from the query string.
         foreach (var key in _mediaSourceIdKeys)
         {

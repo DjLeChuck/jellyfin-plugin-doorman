@@ -30,3 +30,14 @@ clip "$root/movies/Panorama (2018)/Panorama (2018).mkv" 3840x1600
 clip "$root/shows/Obsidian Show (2022)/Season 01/Obsidian Show (2022) S01E01.mkv" 3840x2160
 clip "$root/shows/Obsidian Show (2022)/Season 01/Obsidian Show (2022) S01E02.mkv" 3840x2160
 clip "$root/shows/Daylight Show (2021)/Season 01/Daylight Show (2021) S01E01.mkv" 1920x1080
+
+# Private: a home video library that a rule hides altogether, with a folder and local metadata.
+clip "$root/private/Marmalade.mkv" 1280x720
+clip "$root/private/Trip/Pelican.mkv" 1280x720
+cat >"$root/private/Marmalade.nfo" <<'NFO'
+<movie>
+  <title>Marmalade</title>
+  <genre>Secretgenre</genre>
+  <actor><name>Secretactor</name></actor>
+</movie>
+NFO

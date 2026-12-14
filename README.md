@@ -3,12 +3,12 @@
 A Jellyfin 12.4 plugin that restricts what clients can see and play, depending on their network zone
 and user.
 
-> **Status: in development (v0.1.0.0).** Resolution is the only criterion so far, there is no
-> configuration page yet, and nothing is published.
+> **Status: in development (v0.1.0.0).** Rules can use the resolution and the library, there is no
+> configuration page yet, and nothing is published. The plugin is about videos: other media are not handled.
 
 ## What it does
 
-Rules block media versions. By default one rule blocks everything at or above 4K for clients outside the
+Rules block media versions, or hide whole libraries. By default one rule blocks everything at or above 4K for clients outside the
 networks Jellyfin considers local:
 
 - an item whose **every** version is blocked disappears from lists, search, latest, next up, genres and
@@ -19,6 +19,10 @@ networks Jellyfin considers local:
 
 The default "4K" is a width **>= 3800 px** or a height **>= 2100 px** (the 4K bucket of the Jellyfin core,
 so a 3840x1600 scope movie counts). Versions with unknown dimensions are allowed.
+
+A rule can also be limited to some libraries. With a resolution threshold, it only blocks the versions
+found there. Without any, it hides those libraries altogether: their videos, and the library itself in
+*My Media*.
 
 ## Zones and rules
 
@@ -46,8 +50,9 @@ The filtering happens in the library queries, not in the JSON responses, so pagi
 |---|---|---|
 | Catalogue | `IItemRepository` decorator adds ids to `ExcludeItemIds` | `/Items`, latest, resume, search, genres, filters |
 | Catalogue | `IItemQueryHelpers` decorator adds a `Where` on returned queries | next up, counts, similar items |
+| Libraries | `IUserViewManager` decorator | *My Media*, and the libraries a search spans |
 | Sources | `IMediaSourceManager` decorator | `MediaSources` in DTOs, `PlaybackInfo`, source choice when streaming |
-| Guard | MVC resource filter, answers `404` | hidden item pages and images, blocked `mediaSourceId`, `/Download`, `/File` |
+| Guard | MVC resource filter, answers `404` | hidden item pages and images, hidden `parentId`, blocked `mediaSourceId`, `/Download`, `/File` |
 | Index | `RestrictionIndex` | per set of applicable rules: blocked versions, hidden items, SQL exclusion list |
 
 The index is rebuilt after every library scan and 30 s after the last item change. A request
@@ -114,7 +119,8 @@ There is no UI yet. Settings are stored in the plugin XML file
 | `Name`, `Enabled` | Name shown in the logs; on or off |
 | `Zones` | Zones the rule applies in (`LAN`, `Remote` or custom names) |
 | `UserMode`, `Users` | `AllExcept` or `Only` the listed user ids |
-| `MinWidth`, `MinHeight` | Block versions at least this wide or tall (0: not used) |
+| `Libraries` | Library ids the rule is limited to (empty: all). `ItemId` in `GET /Library/VirtualFolders` |
+| `MinWidth`, `MinHeight` | Block versions at least this wide or tall (0: not used). Neither, with `Libraries`: hide them |
 
 Example, with a Tailscale zone:
 
@@ -135,6 +141,14 @@ Example, with a Tailscale zone:
     <MinWidth>3800</MinWidth>
     <MinHeight>2100</MinHeight>
   </RestrictionRule>
+  <RestrictionRule>
+    <Name>Private stays home</Name>
+    <Enabled>true</Enabled>
+    <Zones><string>Remote</string><string>Tailscale</string></Zones>
+    <UserMode>AllExcept</UserMode>
+    <Users />
+    <Libraries><guid>9ac817b6-650b-8ddc-de56-a5837d626973</guid></Libraries>
+  </RestrictionRule>
 </Rules>
 ```
 
@@ -146,10 +160,11 @@ The scripts in `tests/` are plain bash (they need `curl`, `jq`, `ffmpeg` and `sq
 real Jellyfin from the dev shell, with state under `.dev/` (git-ignored).
 
 1. `tests/local/make-media.sh <dir>`: generates a tiny synthetic library with ffmpeg (4K only,
-   1080p + 4K, 1080p only, 3840x1600, series).
+   1080p + 4K, 1080p only, 3840x1600, series, and a private library).
 2. `dotnet build -c Release`.
 3. `tests/local/start-server.sh`: copies the plugin and starts Jellyfin.
-4. `tests/local/provision.sh`: runs the setup wizard, creates the libraries and the test user.
+4. `tests/local/provision.sh`: runs the setup wizard, creates the libraries, the test user and a rule
+   hiding the private library.
 5. `tests/local/set-lan.sh bogus|reset`: sets a bogus LAN subnet (`bogus`) or restores the default
    (`reset`). The script itself always talks to `127.0.0.1`, which stays local. To act as a remote
    client, reach the server through the machine's own non-loopback address (for example
@@ -178,13 +193,19 @@ dotnet test
 
 - Requests made with an API key and no user are not filtered in the catalogue; only the MVC guard and
   the media sources apply.
+- A hidden library can still be named, though not opened: in the unfiltered root listing (`/Items` with
+  no parent, not used by the web client) and, for movie and series libraries, in the grouping options of the
+  display settings.
+- Folders inside a hidden library are not videos: someone who knows the id of one can still open it and read
+  its name. Its videos stay hidden.
+- Actor and director names are still listed by `/Persons` for users without parental restrictions.
 - Playlists are not hidden: a playlist that only contains 4K items shows up empty.
 - More than ~32 000 hidden items needs the EF Core JSON collection mode, which the plugin enables on the
   Jellyfin database context. If it could not be applied, the self-diagnostic says so.
 
 ## Roadmap
 
-HDR/Dolby Vision, whole libraries and tags as rule criteria; a configuration page with a diagnostic and a
+HDR/Dolby Vision and tags as rule criteria; a configuration page with a diagnostic and a
 preview of what a client sees; CI, a `manifest.json` repository and a license.
 
 ## Layout
