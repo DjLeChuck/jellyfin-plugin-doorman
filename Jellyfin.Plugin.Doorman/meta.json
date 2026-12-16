@@ -5,7 +5,7 @@
   "overview": "Hide media versions depending on the client's network zone and user.",
   "owner": "DjLeChuck",
   "category": "General",
-  "version": "0.1.1.0",
+  "version": "0.1.2.0",
   "targetAbi": "12.4.0.0",
   "imagePath": "logo.png",
   "status": "Active",

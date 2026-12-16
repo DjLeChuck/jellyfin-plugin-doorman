@@ -1,6 +1,6 @@
 name: "Doorman"
 guid: "3f6c1d2a-8b4e-4c7a-9e51-6d2b7a9c4e10"
-version: "0.1.1.0"
+version: "0.1.2.0"
 targetAbi: "12.4.0.0"
 framework: "net10.0"
 overview: "Hide media versions depending on the client's network zone and user."

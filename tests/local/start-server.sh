@@ -9,7 +9,7 @@ if [[ ! -f "$plugin" ]]; then
     exit 1
 fi
 
-dest=$srv/data/plugins/Doorman_0.1.1.0
+dest=$srv/data/plugins/Doorman_0.1.2.0
 mkdir -p "$srv/data/plugins" "$srv/config" "$srv/cache" "$srv/log"
 # Drop any previous version folder: Jellyfin would load both.
 find "$srv/data/plugins" -maxdepth 1 -name 'Doorman_*' -exec rm -rf {} +
