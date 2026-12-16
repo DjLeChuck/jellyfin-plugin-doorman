@@ -13,6 +13,11 @@ All notable changes to this project are documented in this file, following
 - Requests arriving together before the first index build each built the index again.
 - Items added during a long scan stayed visible until the library stopped changing.
 - A library change could delay the rebuild that applies newly saved rules.
+- When the index could not be built, administrators were locked out too: one signed in from the LAN now gets
+  through, the failure shows on the configuration page, and the build is not retried on every request.
+- A configuration posted with `null` lists no longer breaks the index.
+- `PlaybackInfo` answered 404 when a blocked version was named in the URL instead of falling back.
+- The self-diagnostic now covers the request filters, and reports a check that could not run.
 
 ## [0.1.0.0] - 2026-12-16
 

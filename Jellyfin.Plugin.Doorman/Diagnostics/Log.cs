@@ -17,6 +17,9 @@ internal static partial class Log
     [LoggerMessage(EventId = 2, Level = LogLevel.Error, Message = "Doorman index rebuild failed, keeping the previous snapshot")]
     public static partial void IndexRebuildFailed(ILogger logger, Exception exception);
 
+    [LoggerMessage(EventId = 9, Level = LogLevel.Error, Message = "Doorman profile computation failed")]
+    public static partial void ProfileFailed(ILogger logger, Exception exception);
+
     [LoggerMessage(EventId = 3, Level = LogLevel.Error, Message = "Doorman initialization failed")]
     public static partial void InitializationFailed(ILogger logger, Exception exception);
 

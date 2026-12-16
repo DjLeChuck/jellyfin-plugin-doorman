@@ -78,7 +78,9 @@ tests/
 - **Configuration uses arrays**: `XmlSerializer` appends to an initialized list and cannot write a dictionary.
 - **`RestrictionIndex` resolves `ILibraryManager` lazily through `IServiceProvider`.** Injecting it directly creates
   a cycle: IItemRepository decorator -> index -> ILibraryManager -> IItemRepository. The tests check this.
-- **Fail-closed**: a request arriving before the first index build waits for it.
+- **Fail-closed**: a request arriving before the first index build waits for it. If the index cannot be built,
+  `AccessPolicy` lets only a signed-in administrator on the LAN through, to repair the configuration. The guard
+  filter asks for the index only when a request names an item, a source or a parent, so that signing in still works.
 - **The MVC filter is registered with `PostConfigure<MvcOptions>`.** `Configure` would run before `AddJellyfinApi`
   and the filter would be lost.
 - **A card can carry a blocked version id** (*Continue watching* keeps it, for the position) and clients then ask

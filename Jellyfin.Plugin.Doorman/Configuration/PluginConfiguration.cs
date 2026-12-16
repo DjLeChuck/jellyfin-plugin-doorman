@@ -1,3 +1,4 @@
+using System.Linq;
 using MediaBrowser.Model.Plugins;
 
 namespace Jellyfin.Plugin.Doorman.Configuration;
@@ -7,6 +8,12 @@ namespace Jellyfin.Plugin.Doorman.Configuration;
 #pragma warning disable CA1819
 public class PluginConfiguration : BasePluginConfiguration
 {
+    private NetworkZone[] _zones = [];
+    // Same thresholds as the core's 4K bucket, so a 3840x1600 scope release counts as 4K.
+    private RestrictionRule[] _rules = [
+        new RestrictionRule { Name = "No 4K outside the local network", Zones = [NetworkZone.Remote], MinWidth = 3800, MinHeight = 2100 },
+    ];
+
     public bool Enabled { get; set; } = true;
 
     public bool HideEmptyParents { get; set; } = true;
@@ -14,12 +21,16 @@ public class PluginConfiguration : BasePluginConfiguration
     public int RebuildDebounceSeconds { get; set; } = 30;
 
     // Custom zones, tried in order before the built-in LAN and Remote ones.
-    public NetworkZone[] Zones { get; set; } = [];
+    public NetworkZone[] Zones
+    {
+        get => _zones;
+        set => _zones = value?.Where(v => v is not null).ToArray() ?? [];
+    }
 
-    // Same thresholds as the core's 4K bucket, so a 3840x1600 scope release counts as 4K.
-    public RestrictionRule[] Rules { get; set; } =
-    [
-        new RestrictionRule { Name = "No 4K outside the local network", Zones = [NetworkZone.Remote], MinWidth = 3800, MinHeight = 2100 },
-    ];
+    public RestrictionRule[] Rules
+    {
+        get => _rules;
+        set => _rules = value?.Where(v => v is not null).ToArray() ?? [];
+    }
 }
 #pragma warning restore CA1819

@@ -28,6 +28,9 @@ public sealed class RestrictionIndex : IDisposable
     private const int MaxDelayFactor = 4;
     private const int MaxDebounceSeconds = 3600;
 
+    // A build that fails must not be tried again by every request.
+    private static readonly TimeSpan _retryDelay = TimeSpan.FromSeconds(10);
+
     private static readonly BaseItemKind[] _containerKinds = [BaseItemKind.Series, BaseItemKind.Season, BaseItemKind.BoxSet, BaseItemKind.Folder];
 
     private readonly IServiceProvider _serviceProvider;
@@ -42,6 +45,7 @@ public sealed class RestrictionIndex : IDisposable
     private long? _pendingSince;
     private bool _immediate;
     private volatile IndexData? _data;
+    private volatile BuildFailure? _failure;
 
     public RestrictionIndex(IServiceProvider serviceProvider, ILogger<RestrictionIndex> logger)
         : this(serviceProvider, logger, () => Plugin.CurrentConfiguration, TimeProvider.System)
@@ -56,6 +60,9 @@ public sealed class RestrictionIndex : IDisposable
         _logger = logger;
         _rebuildTimer = _time.CreateTimer(_ => OnRebuildDue(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
     }
+
+    // Why the last build failed; null once one succeeds. With an earlier index, its rules stay in force.
+    public string? LastError => _failure?.Error.Message;
 
     public IndexSnapshot SnapshotFor(string zone, Guid? userId, UnknownUser unknownUser)
     {
@@ -80,7 +87,18 @@ public sealed class RestrictionIndex : IDisposable
 
         // The same instance for the same profile: the decorators recognize an exclusion list by reference.
         var key = string.Join(',', profile.Select(i => i.ToString(CultureInfo.InvariantCulture)));
-        return data.Snapshots.GetOrAdd(key, _ => new Lazy<IndexSnapshot>(() => ComputeProfile(data, profile))).Value;
+        var snapshot = data.Snapshots.GetOrAdd(key, _ => new Lazy<IndexSnapshot>(() => ComputeProfile(data, profile)));
+        try
+        {
+            return snapshot.Value;
+        }
+        catch (Exception ex)
+        {
+            // Lazy keeps the exception: drop it so that the next request computes the profile again.
+            data.Snapshots.TryRemove(KeyValuePair.Create(key, snapshot));
+            Log.ProfileFailed(_logger, ex);
+            throw new IndexUnavailableException(ex);
+        }
     }
 
     // Requests arriving together before the first build share it.
@@ -93,7 +111,24 @@ public sealed class RestrictionIndex : IDisposable
 
         lock (_buildLock)
         {
-            return _data ?? Rebuild();
+            if (_data is { } built)
+            {
+                return built;
+            }
+
+            if (_failure is { } failure && _time.GetElapsedTime(failure.At) < _retryDelay)
+            {
+                throw new IndexUnavailableException(failure.Error);
+            }
+
+            try
+            {
+                return Rebuild();
+            }
+            catch (Exception ex)
+            {
+                throw new IndexUnavailableException(ex);
+            }
         }
     }
 
@@ -102,16 +137,26 @@ public sealed class RestrictionIndex : IDisposable
         lock (_buildLock)
         {
             var stopwatch = Stopwatch.StartNew();
-            var configuration = _configuration();
-            foreach (var problem in RuleSelector.Validate(configuration))
+            try
             {
-                Log.ConfigurationProblem(_logger, problem);
-            }
+                var configuration = _configuration();
+                foreach (var problem in RuleSelector.Validate(configuration))
+                {
+                    Log.ConfigurationProblem(_logger, problem);
+                }
 
-            var data = Build(configuration);
-            _data = data;
-            Log.IndexBuilt(_logger, stopwatch.ElapsedMilliseconds, data.Videos.Count);
-            return data;
+                var data = Build(configuration);
+                _data = data;
+                _failure = null;
+                Log.IndexBuilt(_logger, stopwatch.ElapsedMilliseconds, data.Videos.Count);
+                return data;
+            }
+            catch (Exception ex)
+            {
+                _failure = new BuildFailure(ex, _time.GetTimestamp());
+                Log.IndexRebuildFailed(_logger, ex);
+                throw;
+            }
         }
     }
 
@@ -463,14 +508,15 @@ public sealed class RestrictionIndex : IDisposable
             Rebuild();
         }
 #pragma warning disable CA1031
-        // A failed rebuild keeps the previous snapshot and must not take the timer thread down.
-        catch (Exception ex)
+        // Already logged. A failed rebuild keeps the previous snapshot and must not take the timer thread down.
+        catch (Exception)
 #pragma warning restore CA1031
         {
-            Log.IndexRebuildFailed(_logger, ex);
         }
     }
 }
+
+internal sealed record BuildFailure(Exception Error, long At);
 
 // A rule with its tags cleaned once.
 internal sealed record Target(RestrictionRule Rule, IReadOnlyList<string> Tags)

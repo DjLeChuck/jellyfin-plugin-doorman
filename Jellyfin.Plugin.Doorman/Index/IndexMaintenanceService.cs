@@ -11,9 +11,11 @@ using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Persistence;
 using MediaBrowser.Controller.TV;
 using MediaBrowser.Model.Plugins;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Jellyfin.Plugin.Doorman.Index;
 
@@ -81,7 +83,18 @@ public sealed class IndexMaintenanceService : IHostedService, IDisposable
             // BaseItem.ItemRepository and BaseItem.MediaSourceManager are static fields that ApplicationHost
             // assigns after the services are built: check them once startup is done.
             await Task.Delay(_initialDelay, _stopping.Token).ConfigureAwait(false);
-            VerifyDecorations();
+            try
+            {
+                VerifyDecorations();
+            }
+#pragma warning disable CA1031
+            // A check that cannot run must not leave the status green, nor stop the index build.
+            catch (Exception ex)
+#pragma warning restore CA1031
+            {
+                DecorationStatus.Report("self-diagnostic", $"could not run: {ex.Message}");
+                Log.InitializationFailed(_logger, ex);
+            }
 
             _index.EnsureBuilt();
         }
@@ -106,6 +119,18 @@ public sealed class IndexMaintenanceService : IHostedService, IDisposable
         Check("IMediaSourceManager (DI)", _serviceProvider.GetService<IMediaSourceManager>() is MediaSourceManagerInterceptor);
         Check("IUserViewManager (DI)", _serviceProvider.GetService<IUserViewManager>() is UserViewManagerInterceptor);
         Check("ITVSeriesManager (DI)", _serviceProvider.GetService<ITVSeriesManager>() is TvSeriesManagerInterceptor);
+        var mvc = _serviceProvider.GetRequiredService<IOptions<MvcOptions>>().Value;
+        foreach (var filter in PluginServiceRegistrator.MissingFilters(mvc.Filters))
+        {
+            DecorationStatus.Report(filter.Name, "MVC filter not registered");
+        }
+
+        var mediaInfo = Type.GetType(SourceFallbackFilter.ControllerTypeName);
+        if (mediaInfo?.GetMethod(SourceFallbackFilter.ActionName)?.GetParameters().Any(p => p.Name == SourceFallbackFilter.SourceArgument) != true)
+        {
+            DecorationStatus.Report($"MediaInfoController.{SourceFallbackFilter.ActionName}", "not found, playing a blocked version will fail instead of falling back");
+        }
+
         if (Type.GetType(SourceFallbackFilter.RequestTypeName)?.GetProperty("MediaSourceId") is null)
         {
             DecorationStatus.Report("PlaybackInfo request", "not found, playing a blocked version will fail instead of falling back");

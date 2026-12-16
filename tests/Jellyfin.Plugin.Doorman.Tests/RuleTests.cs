@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Xml.Serialization;
+using System.Text.Json;
 using Jellyfin.Plugin.Doorman.Configuration;
 using Jellyfin.Plugin.Doorman.Policy;
 using Jellyfin.Plugin.Doorman.Zones;
@@ -12,6 +13,22 @@ namespace Jellyfin.Plugin.Doorman.Tests;
 
 public class RuleTests
 {
+    [Fact]
+    public void NullArraysFromTheApiAreEmptied()
+    {
+        var configuration = JsonSerializer.Deserialize<PluginConfiguration>(
+            """{"Zones":[null,{"Name":"vpn","Subnets":null}],"Rules":[null,{"Zones":null,"Users":null,"Libraries":null,"Tags":null,"VideoRanges":null}]}""")!;
+
+        Assert.Empty(Assert.Single(configuration.Zones).Subnets);
+        var rule = Assert.Single(configuration.Rules);
+        Assert.Empty(rule.Zones);
+        Assert.Empty(rule.Users);
+        Assert.Empty(rule.Libraries);
+        Assert.Empty(rule.Tags);
+        Assert.Empty(rule.VideoRanges);
+        Assert.Empty(new PluginConfiguration { Rules = null!, Zones = null! }.Rules);
+    }
+
     private static readonly Guid _listed = Guid.NewGuid();
     private static readonly Guid _other = Guid.NewGuid();
 

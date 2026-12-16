@@ -51,7 +51,8 @@ public class DoormanController : ControllerBase
             DecorationStatus.IsHealthy,
             DecorationStatus.Problems.Select(p => $"{p.Key}: {p.Value}").ToArray(),
             [.. RuleSelector.Validate(configuration), .. unknownLibraries],
-            _zone.ResolveZone());
+            _zone.ResolveZone(),
+            _index.LastError);
     }
 
     // The tags carried by anything video, for the rule editor. The query has no user: nothing is filtered.

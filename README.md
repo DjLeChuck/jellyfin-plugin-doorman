@@ -84,7 +84,9 @@ The filtering happens in the library queries, not in the JSON responses, so pagi
 | Index | `RestrictionIndex` | per set of applicable rules: blocked versions, hidden items, SQL exclusion list |
 
 The index is rebuilt after every library scan and 30 s after the last item change. A request
-arriving before the first build waits for it (fail-closed). About 15 s after startup the plugin
+arriving before the first build waits for it (fail-closed). If the index cannot be built, requests
+that need it are refused, except from an administrator signed in from the LAN, and the configuration
+page shows the error. About 15 s after startup the plugin
 checks that every hook is in place and logs either `Doorman: all hooks in place` or an explicit error.
 
 ## Requirements

@@ -7,9 +7,15 @@ public class NetworkZone
     public const string Lan = "LAN";
     public const string Remote = "Remote";
 
+    private string[] _subnets = [];
+
     public string Name { get; set; } = string.Empty;
 
     // CIDR blocks ("100.64.0.0/10") or single addresses.
-    public string[] Subnets { get; set; } = [];
+    public string[] Subnets
+    {
+        get => _subnets;
+        set => _subnets = value ?? [];
+    }
 }
 #pragma warning restore CA1819

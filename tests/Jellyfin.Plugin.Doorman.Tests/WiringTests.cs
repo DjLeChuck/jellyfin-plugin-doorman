@@ -1,12 +1,16 @@
+using System.Linq;
 using Jellyfin.Plugin.Doorman.Index;
 using Jellyfin.Plugin.Doorman.Infrastructure;
 using Jellyfin.Plugin.Doorman.Interception;
 using Jellyfin.Plugin.Doorman.Policy;
 using Jellyfin.Plugin.Doorman.Zones;
 using MediaBrowser.Common.Net;
+using MediaBrowser.Controller;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Persistence;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using NSubstitute;
 using Xunit;
 
@@ -57,6 +61,20 @@ public class WiringTests
 
         using var provider = services.BuildServiceProvider();
         Assert.Equal("decorated original", provider.GetRequiredService<ISample>().Name);
+    }
+
+    [Fact]
+    public void UnregisteredFiltersAreFound()
+    {
+        var options = new MvcOptions();
+        Assert.Equal(3, PluginServiceRegistrator.MissingFilters(options.Filters).Count());
+
+        var services = new ServiceCollection();
+        services.AddSingleton<IItemRepository>(_ => Substitute.For<IItemRepository>());
+        new PluginServiceRegistrator().RegisterServices(services, Substitute.For<IServerApplicationHost>());
+        using var provider = services.BuildServiceProvider();
+
+        Assert.Empty(PluginServiceRegistrator.MissingFilters(provider.GetRequiredService<IOptions<MvcOptions>>().Value.Filters));
     }
 
     [Fact]

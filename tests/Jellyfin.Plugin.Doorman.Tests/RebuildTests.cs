@@ -22,6 +22,8 @@ public sealed class RebuildTests : IDisposable
     private readonly ManualResetEventSlim _release = new(true);
     private readonly ILibraryManager _libraryManager = Substitute.For<ILibraryManager>();
     private readonly RestrictionIndex _index;
+    private PluginConfiguration _configuration = new();
+    private bool _fail;
     private int _builds;
 
     public RebuildTests()
@@ -33,6 +35,10 @@ public sealed class RebuildTests : IDisposable
             {
                 Interlocked.Increment(ref _builds);
                 _release.Wait();
+                if (_fail)
+                {
+                    throw new InvalidOperationException("broken library");
+                }
             }
 
             return new List<BaseItem>();
@@ -41,7 +47,7 @@ public sealed class RebuildTests : IDisposable
             .AddSingleton(_libraryManager)
             .AddSingleton(new Library().LinkedChildren())
             .BuildServiceProvider();
-        _index = new RestrictionIndex(services, NullLogger<RestrictionIndex>.Instance, () => new PluginConfiguration(), _time);
+        _index = new RestrictionIndex(services, NullLogger<RestrictionIndex>.Instance, () => _configuration, _time);
     }
 
     public void Dispose()
@@ -116,6 +122,59 @@ public sealed class RebuildTests : IDisposable
         Advance(30);
         Assert.Equal(2, _builds);
     }
+
+    [Theory]
+    [InlineData(NetworkZone.Lan, true, true, true)]
+    [InlineData(NetworkZone.Lan, true, false, false)]
+    [InlineData(NetworkZone.Lan, false, true, false)]
+    [InlineData(NetworkZone.Remote, true, true, false)]
+    public void OnlyALanAdministratorGetsInWithoutAnIndex(string zone, bool signedIn, bool administrator, bool allowed)
+    {
+        _fail = true;
+        _configuration = new() { Rules = [new RestrictionRule { Zones = [NetworkZone.Lan, NetworkZone.Remote], MinWidth = 1 }] };
+        var policy = Requests.Policy(_index, zone, signedIn ? Guid.NewGuid() : null, administrator);
+
+        if (allowed)
+        {
+            Assert.Same(IndexSnapshot.Empty, policy.Current());
+        }
+        else
+        {
+            Assert.Throws<IndexUnavailableException>(() => policy.Current());
+        }
+    }
+
+    [Fact]
+    public void FailedBuildIsNotRetriedByEveryRequest()
+    {
+        _fail = true;
+        Assert.Throws<IndexUnavailableException>(Request);
+        Assert.Throws<IndexUnavailableException>(Request);
+        Assert.Equal(1, _builds);
+        Assert.Equal("broken library", _index.LastError);
+
+        _fail = false;
+        Advance(10);
+        Request();
+        Assert.Equal(2, _builds);
+        Assert.Null(_index.LastError);
+    }
+
+    [Fact]
+    public void FailedRebuildKeepsThePreviousIndexAndReportsIt()
+    {
+        Request();
+        _fail = true;
+
+        _index.RebuildSoon();
+        Advance(0);
+
+        Assert.Equal("broken library", _index.LastError);
+        Request();
+        Assert.Equal(2, _builds);
+    }
+
+    private void Request() => _index.SnapshotFor(NetworkZone.Remote, null, UnknownUser.AllRules);
 
     private void Advance(int seconds) => _time.Advance(TimeSpan.FromSeconds(seconds));
 }

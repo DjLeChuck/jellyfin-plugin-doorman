@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using Jellyfin.Plugin.Doorman.Diagnostics;
 using Jellyfin.Plugin.Doorman.Filters;
 using Jellyfin.Plugin.Doorman.Index;
@@ -11,12 +14,15 @@ using MediaBrowser.Controller.Persistence;
 using MediaBrowser.Controller.Plugins;
 using MediaBrowser.Controller.TV;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Jellyfin.Plugin.Doorman;
 
 public class PluginServiceRegistrator : IPluginServiceRegistrator
 {
+    private static readonly Type[] _filters = [typeof(AccessGuardFilter), typeof(SourceFallbackFilter), typeof(BrowseExclusionFilter)];
+
     public void RegisterServices(IServiceCollection serviceCollection, IServerApplicationHost applicationHost)
     {
         serviceCollection.AddSingleton<NetworkZoneResolver>();
@@ -54,20 +60,26 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
                 sp.GetRequiredService<AccessPolicy>(),
                 id => sp.GetRequiredService<ILibraryManager>().GetItemById(id)));
 
-        serviceCollection.AddSingleton<AccessGuardFilter>();
-        serviceCollection.AddSingleton<SourceFallbackFilter>();
-        serviceCollection.AddSingleton<BrowseExclusionFilter>();
+        foreach (var filter in _filters)
+        {
+            serviceCollection.AddSingleton(filter);
+        }
+
         // PostConfigure, not Configure: plugins register before AddJellyfinApi, so a Configure would run
         // before the MVC setup and the filter would be lost.
         serviceCollection.PostConfigure<MvcOptions>(options =>
         {
-            options.Filters.AddService<AccessGuardFilter>();
-            options.Filters.AddService<SourceFallbackFilter>();
-            options.Filters.AddService<BrowseExclusionFilter>();
+            foreach (var filter in _filters)
+            {
+                options.Filters.AddService(filter);
+            }
         });
     }
 
-    private static void Decorate<TService>(IServiceCollection services, System.Func<System.IServiceProvider, TService, TService> decorate)
+    internal static IEnumerable<Type> MissingFilters(IEnumerable<IFilterMetadata> registered)
+        => _filters.Except(registered.OfType<ServiceFilterAttribute>().Select(f => f.ServiceType));
+
+    private static void Decorate<TService>(IServiceCollection services, Func<IServiceProvider, TService, TService> decorate)
         where TService : class
     {
         if (!services.TryDecorate(decorate))

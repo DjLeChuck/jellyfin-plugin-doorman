@@ -4,6 +4,7 @@ using Jellyfin.Plugin.Doorman.Filters;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Abstractions;
+using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Routing;
 using Xunit;
@@ -33,6 +34,18 @@ public sealed class SourceFallbackTests : IDisposable
     [Fact]
     public void NothingChangesOnTheLan()
         => Assert.Equal(_library.LocalMixed4K.Id.ToString("N"), Requested(remote: false, _library.LocalMixed4K.Id));
+
+    [Fact]
+    public void BlockedSourceInTheQueryStringIsForgotten()
+    {
+        var arguments = new Dictionary<string, object?> { ["mediaSourceId"] = _library.LocalMixed4K.Id.ToString("N") };
+        var action = new ControllerActionDescriptor { ControllerName = "MediaInfo", ActionName = "GetPostedPlaybackInfo" };
+        var context = new ActionExecutingContext(new ActionContext(new DefaultHttpContext(), new RouteData(), action), [], arguments, controller: new object());
+
+        new SourceFallbackFilter(Requests.Remote(_index)).OnActionExecuting(context);
+
+        Assert.Null(arguments["mediaSourceId"]);
+    }
 
     private string? Requested(bool remote, Guid source)
     {

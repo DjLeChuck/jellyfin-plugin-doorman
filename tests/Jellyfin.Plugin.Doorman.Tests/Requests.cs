@@ -13,13 +13,14 @@ namespace Jellyfin.Plugin.Doorman.Tests;
 internal static class Requests
 {
     // A policy seen by a request from the given zone; null is a task without a request.
-    public static AccessPolicy Policy(RestrictionIndex index, string? zone, Guid? authenticatedUser = null)
+    public static AccessPolicy Policy(RestrictionIndex index, string? zone, Guid? authenticatedUser = null, bool administrator = false)
     {
         var accessor = Substitute.For<IHttpContextAccessor>();
         var context = new DefaultHttpContext();
         if (authenticatedUser is { } user)
         {
-            context.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(AccessPolicy.UserIdClaim, user.ToString("N"))]));
+            var role = administrator ? AccessPolicy.AdministratorRole : "User";
+            context.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(AccessPolicy.UserIdClaim, user.ToString("N")), new Claim(ClaimTypes.Role, role)]));
         }
 
         accessor.HttpContext.Returns(context);

@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Threading.Tasks;
 using Jellyfin.Plugin.Doorman.Configuration;
 using Jellyfin.Plugin.Doorman.Filters;
+using Jellyfin.Plugin.Doorman.Index;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Abstractions;
@@ -11,6 +12,7 @@ using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
@@ -71,6 +73,31 @@ public class GuardFilterTests
     [InlineData("?mediaSourceId=x&MediaSourceId={0}")]
     public void ARepeatedMediaSourceIsDenied(string query)
         => Assert.NotNull(Deny($"/Videos/{Mixed}/Trickplay/320/0.jpg", [("itemId", Mixed.ToString())], string.Format(CultureInfo.InvariantCulture, query, Mixed)));
+
+    [Fact]
+    public void PlaybackInfoIsLeftToTheSourceFallback()
+    {
+        var context = Context($"/Items/{Mixed}/PlaybackInfo", [("itemId", Mixed.ToString())], $"?MediaSourceId={Mixed:N}");
+        context.ActionDescriptor = new ControllerActionDescriptor { ControllerName = "MediaInfo", ActionName = "GetPostedPlaybackInfo" };
+
+        Assert.Null(AccessGuardFilter.GetDenyReason(context, _library.Snapshot));
+    }
+
+    [Fact]
+    public async Task ARequestNamingNothingDoesNotNeedTheIndex()
+    {
+        using var index = new RestrictionIndex(new ServiceCollection().BuildServiceProvider(), NullLogger<RestrictionIndex>.Instance, () => new PluginConfiguration());
+        var filter = new AccessGuardFilter(Requests.Remote(index), NullLogger<AccessGuardFilter>.Instance);
+        var passed = false;
+
+        await filter.OnResourceExecutionAsync(Context("/Users/AuthenticateByName", [], null), () =>
+        {
+            passed = true;
+            return Task.FromResult<ResourceExecutedContext>(null!);
+        });
+
+        Assert.True(passed);
+    }
 
     [Theory]
     [InlineData("/Videos/x/stream", true)]

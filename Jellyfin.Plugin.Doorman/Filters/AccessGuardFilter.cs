@@ -37,8 +37,14 @@ public class AccessGuardFilter : IAsyncResourceFilter
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(next);
 
-        var unknownUser = IsImageRoute(context.HttpContext.Request.Path) ? UnknownUser.RulesForEveryone : UnknownUser.AllRules;
-        var reason = GetDenyReason(context, _policy.Current(unknownUser: unknownUser));
+        // Signing in, for one, names no item: it must not depend on the index.
+        string? reason = null;
+        if (NamesSomething(context))
+        {
+            var unknownUser = IsImageRoute(context.HttpContext.Request.Path) ? UnknownUser.RulesForEveryone : UnknownUser.AllRules;
+            reason = GetDenyReason(context, _policy.Current(unknownUser: unknownUser));
+        }
+
         if (reason is not null)
         {
             if (_logger.IsEnabled(LogLevel.Debug))
@@ -87,6 +93,12 @@ public class AccessGuardFilter : IAsyncResourceFilter
             return "hidden parent";
         }
 
+        // PlaybackInfo only takes the source as a wish: SourceFallbackFilter drops a blocked one.
+        if (SourceFallbackFilter.IsPlaybackInfo(context.ActionDescriptor))
+        {
+            return null;
+        }
+
         // The id of a blocked version can come from the route or from the query string.
         foreach (var key in _mediaSourceIdKeys)
         {
@@ -102,6 +114,14 @@ public class AccessGuardFilter : IAsyncResourceFilter
 
     internal static bool IsImageRoute(PathString path)
         => path.Value?.Contains("/Images/", StringComparison.OrdinalIgnoreCase) == true;
+
+    private static bool NamesSomething(ResourceExecutingContext context)
+    {
+        var routeValues = context.RouteData.Values;
+        var query = context.HttpContext.Request.Query;
+        return _itemIdKeys.Concat(_mediaSourceIdKeys).Any(routeValues.ContainsKey)
+            || _mediaSourceIdKeys.Append("parentId").Any(query.ContainsKey);
+    }
 
     // By action rather than by path: routing also accepts a trailing slash, for one.
     private static bool IsFileAction(ActionDescriptor action)
