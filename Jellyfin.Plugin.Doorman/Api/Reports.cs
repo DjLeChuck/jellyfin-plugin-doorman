@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Jellyfin.Plugin.Doorman.Api;
 
-public sealed record StatusReport(bool Healthy, IReadOnlyList<string> HookProblems, IReadOnlyList<string> ConfigurationProblems, string? Zone, string? IndexError);
+public sealed record StatusReport(bool Healthy, IReadOnlyList<string> HookProblems, IReadOnlyList<string> ConfigurationProblems, string? Zone, string? IndexError, string? UndeclaredProxy);
 
 public sealed record PreviewTitle(Guid Id, string Name, int? Year);
 

@@ -20,6 +20,9 @@ internal static partial class Log
     [LoggerMessage(EventId = 9, Level = LogLevel.Error, Message = "Doorman profile computation failed")]
     public static partial void ProfileFailed(ILogger logger, Exception exception);
 
+    [LoggerMessage(EventId = 10, Level = LogLevel.Warning, Message = "Doorman: a request forwarded by {Proxy} is classed {Zone} from that address, not from the client's. If it is a reverse proxy, add it to the known proxies of Jellyfin")]
+    public static partial void UndeclaredProxy(ILogger logger, string proxy, string zone);
+
     [LoggerMessage(EventId = 3, Level = LogLevel.Error, Message = "Doorman initialization failed")]
     public static partial void InitializationFailed(ILogger logger, Exception exception);
 

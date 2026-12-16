@@ -3,6 +3,13 @@
 All notable changes to this project are documented in this file, following
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions have four parts, as Jellyfin plugins do.
 
+## [Unreleased]
+
+### Added
+
+- A warning, on the configuration page and in the log, when a reverse proxy that Jellyfin does not know hides
+  where clients are.
+
 ## [0.1.1.0] - 2026-12-16
 
 ### Fixed

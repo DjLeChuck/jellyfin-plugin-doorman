@@ -6,6 +6,7 @@ using Jellyfin.Plugin.Doorman.Policy;
 using Jellyfin.Plugin.Doorman.Zones;
 using MediaBrowser.Common.Net;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 
 namespace Jellyfin.Plugin.Doorman.Tests;
@@ -24,7 +25,7 @@ internal static class Requests
         }
 
         accessor.HttpContext.Returns(context);
-        var resolver = Substitute.For<NetworkZoneResolver>(accessor, Substitute.For<INetworkManager>());
+        var resolver = Substitute.For<NetworkZoneResolver>(accessor, Substitute.For<INetworkManager>(), NullLogger<NetworkZoneResolver>.Instance);
         resolver.ResolveZone().Returns(zone);
         return new AccessPolicy(resolver, index, accessor);
     }

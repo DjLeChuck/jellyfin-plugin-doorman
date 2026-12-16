@@ -139,6 +139,19 @@ invalid subnet) are logged as errors.
 
 ## Configuration
 
+### Behind a reverse proxy
+
+**Declare your proxy, or zones are wrong for the clients behind it.** Zones come from the client address as
+Jellyfin sees it. If the proxy is missing from the known proxies (*Dashboard*, *Networking*), Jellyfin places every
+client behind it according to the proxy's address: all local, or all remote with a proxy outside the local subnets.
+The list accepts subnets; keep them as narrow as you can, since anything in them may name any client address. With
+containers, the address Jellyfin sees may be that of a network gateway rather than that of the proxy. Restart
+Jellyfin after changing the list.
+
+Doorman warns on its configuration page and in the log when a request still carries `X-Forwarded-For` while coming
+from a private address or looking local. It only warns: the zone is unchanged. A proxy that does not send that
+header cannot be detected, so check from outside your network that restricted media is hidden.
+
 Open *Dashboard > Plugins > Doorman*. The page edits zones and rules, reports whether every hook is in
 place and which zone you are connected from, and previews what a given user cannot see from a zone, according
 to the saved rules. Changes apply without a restart. The page is in English or French, following the display

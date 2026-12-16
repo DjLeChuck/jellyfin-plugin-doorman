@@ -63,7 +63,8 @@ const strings = {
         hiddenLibraries: 'Hidden libraries', nothingHidden: 'Nothing is hidden.',
         more: '{0} more: use the search to find them.', noMatch: 'No match.',
         healthy: 'All hooks are in place.', unhealthy: 'NOT fully active, clients may see restricted media',
-        problems: 'Configuration problems', indexError: 'The index could not be built. Zones with rules are refused, or keep the previous restrictions', yourZone: 'You are connected from this zone:'
+        problems: 'Configuration problems', indexError: 'The index could not be built. Zones with rules are refused, or keep the previous restrictions', yourZone: 'You are connected from this zone:',
+        undeclaredProxy: 'Jellyfin does not know the proxy {0}: the clients behind it are placed in a zone from its address, not from theirs. If it is your reverse proxy, add it to the known proxies (Dashboard, Networking) and restart Jellyfin.'
     },
     fr: {
         intro: 'Limite ce que les clients voient et lisent, selon l\u2019endroit d\u2019o\u00f9 ils se connectent et leur utilisateur. Les r\u00e8gles ne font que restreindre : elles s\u2019additionnent.',
@@ -114,7 +115,8 @@ const strings = {
         hiddenLibraries: 'Biblioth\u00e8ques masqu\u00e9es', nothingHidden: 'Rien n\u2019est masqu\u00e9.',
         more: '{0} de plus : la recherche permet de les retrouver.', noMatch: 'Aucun r\u00e9sultat.',
         healthy: 'Tous les points d\u2019accroche sont en place.', unhealthy: 'PAS enti\u00e8rement actif, des clients peuvent voir des m\u00e9dias restreints',
-        problems: 'Probl\u00e8mes de configuration', indexError: 'L\u2019index n\u2019a pas pu \u00eatre construit. Les zones vis\u00e9es par une r\u00e8gle sont refus\u00e9es, ou gardent les restrictions pr\u00e9c\u00e9dentes', yourZone: 'Vous \u00eates connect\u00e9 depuis cette zone :'
+        problems: 'Probl\u00e8mes de configuration', indexError: 'L\u2019index n\u2019a pas pu \u00eatre construit. Les zones vis\u00e9es par une r\u00e8gle sont refus\u00e9es, ou gardent les restrictions pr\u00e9c\u00e9dentes', yourZone: 'Vous \u00eates connect\u00e9 depuis cette zone :',
+        undeclaredProxy: 'Jellyfin ne conna\u00eet pas le proxy {0} : les clients qui passent par lui sont class\u00e9s d\u2019apr\u00e8s son adresse et non la leur. Si c\u2019est votre reverse proxy, ajoutez-le aux proxys connus (Tableau de bord, R\u00e9seau) et red\u00e9marrez Jellyfin.'
     }
 };
 
@@ -571,7 +573,10 @@ export default function (view) {
 
     const loadStatus = async () => {
         const status = await ApiClient.getJSON(ApiClient.getUrl('Doorman/Status'));
-        find('.dm-status').innerHTML = (status.Healthy
+        const proxy = status.UndeclaredProxy
+            ? `<p style="color: #f0a020">${escapeHtml(t('undeclaredProxy', status.UndeclaredProxy))}</p>`
+            : '';
+        find('.dm-status').innerHTML = proxy + (status.Healthy
             ? `<p>${escapeHtml(t('healthy'))}</p>`
             : list(t('unhealthy'), status.HookProblems))
             + list(t('indexError'), status.IndexError ? [status.IndexError] : [])

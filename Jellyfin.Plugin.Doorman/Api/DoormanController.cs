@@ -47,12 +47,16 @@ public class DoormanController : ControllerBase
                 .Where(id => _libraryManager.GetItemById(id) is not CollectionFolder)
                 .Select(id => $"rule '{r.Name}': unknown library '{id}'"));
 
+        // Resolved first: this very request may be the one that reveals a proxy.
+        var zone = _zone.ResolveZone();
+
         return new StatusReport(
             DecorationStatus.IsHealthy,
             DecorationStatus.Problems.Select(p => $"{p.Key}: {p.Value}").ToArray(),
             [.. RuleSelector.Validate(configuration), .. unknownLibraries],
-            _zone.ResolveZone(),
-            _index.LastError);
+            zone,
+            _index.LastError,
+            _zone.UndeclaredProxy);
     }
 
     // The tags carried by anything video, for the rule editor. The query has no user: nothing is filtered.
