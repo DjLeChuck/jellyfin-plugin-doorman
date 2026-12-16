@@ -18,6 +18,9 @@ networks Jellyfin considers local:
   collections, and its detail page, images and files answer `404`;
 - an item with several versions (for example 1080p + 2160p) stays visible, but only exposes the allowed
   versions, in the item details, in `PlaybackInfo` and at streaming time;
+- *Next up* falls back to the primary version when the one you were watching is blocked. *Continue watching*
+  keeps it, with its position: a `PlaybackInfo` asking for the blocked source is answered with the allowed
+  ones;
 - seasons, series and collections whose children are all hidden are hidden too.
 
 The default "4K" is a width **>= 3800 px** or a height **>= 2100 px** (the 4K bucket of the Jellyfin core,
@@ -75,7 +78,9 @@ The filtering happens in the library queries, not in the JSON responses, so pagi
 | Catalogue | `IItemRepository` decorator adds ids to `ExcludeItemIds` | `/Items`, latest, resume, search, genres, filters |
 | Catalogue | `IItemQueryHelpers` decorator adds a `Where` on returned queries | next up, counts, similar items |
 | Libraries | `IUserViewManager` decorator | *My Media*, and the libraries a search spans |
+| Next up | `ITVSeriesManager` decorator | the version of the next episode |
 | Sources | `IMediaSourceManager` decorator | `MediaSources` in DTOs, `PlaybackInfo`, source choice when streaming |
+| Playback | MVC action filter | drops a blocked `MediaSourceId` from a `PlaybackInfo` request |
 | Guard | MVC resource filter, answers `404` | hidden item pages and images, hidden `parentId`, blocked `mediaSourceId`, `/Download`, `/File` |
 | Index | `RestrictionIndex` | per set of applicable rules: blocked versions, hidden items, SQL exclusion list |
 

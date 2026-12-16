@@ -152,6 +152,19 @@ if [[ -n "${HIDDEN_LIB:-}" ]]; then
     row "Anonymous library image" "$(curl -s -o /dev/null -w '%{http_code}' "$JF_URL/Items/$HIDDEN_LIB/Images/Primary")"
 fi
 
+# A series with 1080p and 4K versions, watched in 4K: NEXT_UP_4K is the 4K version of the next episode, listed as
+# such on the LAN only. RESUME_4K is a 4K version with a playback position: it stays listed, to keep the position.
+if [[ -n "${VERSIONED_SERIES:-}" ]]; then
+    echo "== Watched in 4K"
+    next=$(get "/Shows/NextUp?userId=$uid&seriesId=$VERSIONED_SERIES" | jq -r '.Items[0].Id // "none"')
+    row "Next episode listed" "$([[ "$next" != none ]] && echo 1 || echo 0)"
+    row "Next episode is the 4K version" "$([[ "$next" == "$NEXT_UP_4K" ]] && echo 1 || echo 0)"
+    row "GET /Items/{next episode}" "$(code "/Items/$next?userId=$uid")"
+    # What the web client sends when playing that card: the card id as the wanted source.
+    row "Sources offered to play that card" "$(curl -s -X POST -H "$h" -H 'Content-Type: application/json' -d "{\"MediaSourceId\":\"$RESUME_4K\"}" "$JF_URL/Items/$RESUME_4K/PlaybackInfo?userId=$uid" | jq '.MediaSources | length')"
+    row "4K version in Continue watching" "$(get "/UserItems/Resume?userId=$uid&MediaTypes=Video" | jq --arg id "$RESUME_4K" '[.Items[] | select(.Id == $id)] | length')"
+fi
+
 # A tag hidden by a rule: a movie with versions, its extra, a series and one of its episodes. All of these are
 # non-zero or 20x on the LAN, and zero or 404 where the tag is hidden.
 if [[ -n "${TAGGED_MOVIE:-}" ]]; then

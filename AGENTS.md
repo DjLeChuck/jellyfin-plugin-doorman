@@ -76,6 +76,9 @@ tests/
 - **Fail-closed**: a request arriving before the first index build waits for it.
 - **The MVC filter is registered with `PostConfigure<MvcOptions>`.** `Configure` would run before `AddJellyfinApi`
   and the filter would be lost.
+- **A card can carry a blocked version id** (*Continue watching* keeps it, for the position) and clients then ask
+  `PlaybackInfo` for that source: `SourceFallbackFilter` drops the choice. It reads the request type by name,
+  and the self-diagnostic checks it still exists.
 - **Answer 404, not 403**, so the existence of an item is not confirmed.
 - **A rule with libraries and no criterion hides them whole**: the videos, plus the library and its physical
   folders. "My Media" is built in memory, hence the `IUserViewManager` decorator. An item does not know its

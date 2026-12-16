@@ -9,6 +9,7 @@ using MediaBrowser.Controller;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Persistence;
 using MediaBrowser.Controller.Plugins;
+using MediaBrowser.Controller.TV;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -46,10 +47,22 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
             serviceCollection,
             (sp, inner) => UserViewManagerInterceptor.Wrap(inner, sp.GetRequiredService<AccessPolicy>()));
 
+        Decorate<ITVSeriesManager>(
+            serviceCollection,
+            (sp, inner) => TvSeriesManagerInterceptor.Wrap(
+                inner,
+                sp.GetRequiredService<AccessPolicy>(),
+                id => sp.GetRequiredService<ILibraryManager>().GetItemById(id)));
+
         serviceCollection.AddSingleton<AccessGuardFilter>();
+        serviceCollection.AddSingleton<SourceFallbackFilter>();
         // PostConfigure, not Configure: plugins register before AddJellyfinApi, so a Configure would run
         // before the MVC setup and the filter would be lost.
-        serviceCollection.PostConfigure<MvcOptions>(options => options.Filters.AddService<AccessGuardFilter>());
+        serviceCollection.PostConfigure<MvcOptions>(options =>
+        {
+            options.Filters.AddService<AccessGuardFilter>();
+            options.Filters.AddService<SourceFallbackFilter>();
+        });
     }
 
     private static void Decorate<TService>(IServiceCollection services, System.Func<System.IServiceProvider, TService, TService> decorate)
@@ -79,6 +92,11 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         foreach (var missing in InterceptingProxy.FindMissingMethods<IUserViewManager>(nameof(IUserViewManager.GetUserViews)))
         {
             DecorationStatus.Report($"IUserViewManager.{missing}", "method not found, Jellyfin ABI changed");
+        }
+
+        foreach (var missing in InterceptingProxy.FindMissingMethods<ITVSeriesManager>(nameof(ITVSeriesManager.GetNextUp)))
+        {
+            DecorationStatus.Report($"ITVSeriesManager.{missing}", "method not found, Jellyfin ABI changed");
         }
     }
 }

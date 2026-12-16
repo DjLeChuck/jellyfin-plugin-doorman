@@ -2,11 +2,13 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Jellyfin.Plugin.Doorman.Diagnostics;
+using Jellyfin.Plugin.Doorman.Filters;
 using Jellyfin.Plugin.Doorman.Infrastructure;
 using Jellyfin.Plugin.Doorman.Interception;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Persistence;
+using MediaBrowser.Controller.TV;
 using MediaBrowser.Model.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -105,6 +107,12 @@ public sealed class IndexMaintenanceService : IHostedService, IDisposable
         Check("IItemQueryHelpers (DI)", _serviceProvider.GetService<IItemQueryHelpers>() is ItemQueryHelpersInterceptor);
         Check("IMediaSourceManager (DI)", _serviceProvider.GetService<IMediaSourceManager>() is MediaSourceManagerInterceptor);
         Check("IUserViewManager (DI)", _serviceProvider.GetService<IUserViewManager>() is UserViewManagerInterceptor);
+        Check("ITVSeriesManager (DI)", _serviceProvider.GetService<ITVSeriesManager>() is TvSeriesManagerInterceptor);
+        if (Type.GetType(SourceFallbackFilter.RequestTypeName)?.GetProperty("MediaSourceId") is null)
+        {
+            DecorationStatus.Report("PlaybackInfo request", "not found, playing a blocked version will fail instead of falling back");
+        }
+
         if (!DatabaseOptionsConfiguration.JsonCollectionsApplied)
         {
             DecorationStatus.Report("EF Core collection mode", "JSON mode not applied: more than ~32000 hidden items would make remote requests fail");
@@ -114,6 +122,7 @@ public sealed class IndexMaintenanceService : IHostedService, IDisposable
         Check("BaseItem.ItemRepository", BaseItem.ItemRepository is ItemRepositoryInterceptor);
         Check("BaseItem.MediaSourceManager", BaseItem.MediaSourceManager is MediaSourceManagerInterceptor);
         Check("Folder.UserViewManager", Folder.UserViewManager is UserViewManagerInterceptor);
+        Check("UserView.TVSeriesManager", UserView.TVSeriesManager is TvSeriesManagerInterceptor);
 
         if (DecorationStatus.IsHealthy)
         {

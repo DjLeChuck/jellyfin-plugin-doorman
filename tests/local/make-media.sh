@@ -71,6 +71,13 @@ cat >"$root/shows/Nettle Show (2020)/tvshow.nfo" <<'NFO'
 </tvshow>
 NFO
 
+# Tamarind Show: every episode in 1080p and 4K, the 4K one being the secondary version.
+for episode in 01 02 03; do
+    base="$root/shows/Tamarind Show (2019)/Season 01/Tamarind Show (2019) S01E$episode"
+    clip "$base - Bluray.mkv" 1920x1080
+    clip "$base - Remux.mkv" 3840x2160
+done
+
 # Private: a home video library that a rule hides altogether, with a folder and local metadata.
 clip "$root/private/Marmalade.mkv" 1280x720
 clip "$root/private/Trip/Pelican.mkv" 1280x720

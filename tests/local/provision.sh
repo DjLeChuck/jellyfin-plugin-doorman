@@ -74,6 +74,24 @@ trailer=$(curl -s -H "$h" "$JF_URL/Items/$juniper/LocalTrailers?userId=$(curl -s
 nettle=$(curl -s -H "$h" "$JF_URL/Items?Recursive=true&IncludeItemTypes=Series" | jq -r '.Items[] | select(.Name == "Nettle Show") | .Id')
 episode=$(curl -s -H "$h" "$JF_URL/Items?Recursive=true&ParentId=$nettle&IncludeItemTypes=Episode" | jq -r '.Items[0].Id')
 
+# What a viewer left behind after watching in 4K at home: the first episode played, the third one started.
+tamarind=$(curl -s -H "$h" "$JF_URL/Items?Recursive=true&IncludeItemTypes=Series" | jq -r '.Items[] | select(.Name == "Tamarind Show") | .Id')
+uid=$(curl -s -H "$h" "$JF_URL/Users/Me" | jq -r .Id)
+
+# Id of the 4K version of an episode of that show.
+tamarind_4k() {
+    local id
+    id=$(curl -s -H "$h" "$JF_URL/Items?userId=$uid&Recursive=true&ParentId=$tamarind&IncludeItemTypes=Episode" |
+        jq -r --argjson n "$1" '.Items[] | select(.IndexNumber == $n) | .Id')
+    uhd_source "$id"
+}
+
+watched=$(tamarind_4k 1)
+next_4k=$(tamarind_4k 2)
+started=$(tamarind_4k 3)
+curl -sf -o /dev/null -X POST -H "$h" "$JF_URL/UserPlayedItems/$watched?userId=$uid"
+curl -sf -o /dev/null -X POST -H "$h" -H "$json" -d '{"PlaybackPositionTicks":10000000}' "$JF_URL/UserItems/$started/UserData?userId=$uid"
+
 # Add the library, range and tag rules next to the default one.
 plugin=$JF_URL/Plugins/3f6c1d2a-8b4e-4c7a-9e51-6d2b7a9c4e10/Configuration
 curl -s -H "$h" "$plugin" |
@@ -105,3 +123,6 @@ echo "export TAGGED_EXTRA=$trailer"
 echo "export TAGGED_SERIES=$nettle"
 echo "export TAGGED_EPISODE=$episode"
 echo "export TAG=Secret-Tag"
+echo "export VERSIONED_SERIES=$tamarind"
+echo "export NEXT_UP_4K=$next_4k"
+echo "export RESUME_4K=$started"
