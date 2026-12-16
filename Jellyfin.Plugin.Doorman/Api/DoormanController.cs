@@ -75,11 +75,17 @@ public class DoormanController : ControllerBase
     // Checked here so that the page accepts exactly what the resolver will read.
     [HttpPost("ValidateZones")]
     public ActionResult<IReadOnlyList<ZoneIssue>> ValidateZones([FromBody] NetworkZone[] zones)
-        => Ok(ZoneValidator.Validate(zones));
+        => zones.Contains(null!) ? BadRequest() : Ok(ZoneValidator.Validate(zones));
 
     [HttpGet("Preview")]
     public ActionResult<PreviewReport> GetPreview([FromQuery] string zone, [FromQuery] Guid userId, [FromQuery] string? search = null)
     {
+        // An answer for a zone or a user that no request can have would read as "nothing is hidden".
+        if (userId == Guid.Empty || !IsZone(zone))
+        {
+            return BadRequest();
+        }
+
         // The rules just saved must show: do not wait for the background rebuild. A search refines a preview
         // that has just been built.
         if (string.IsNullOrWhiteSpace(search))
@@ -110,6 +116,12 @@ public class DoormanController : ControllerBase
             Titles(matchingMovies),
             Titles(matchingSeries));
     }
+
+    private static bool IsZone(string? zone)
+        => Plugin.CurrentConfiguration.Zones.Select(z => z.Name)
+            .Append(NetworkZone.Lan)
+            .Append(NetworkZone.Remote)
+            .Contains(zone, StringComparer.OrdinalIgnoreCase);
 
     private static BaseItem[] Matching(IEnumerable<BaseItem> items, string? search)
         => string.IsNullOrWhiteSpace(search)

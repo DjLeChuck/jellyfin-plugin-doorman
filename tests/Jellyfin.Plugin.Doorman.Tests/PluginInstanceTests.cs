@@ -174,9 +174,10 @@ public sealed class ControllerTests(PluginInstance plugin)
         using var index = _library.Index();
         var controller = Controller(index, libraryManager, NetworkZone.Lan);
 
-        var all = Preview(controller.GetPreview(NetworkZone.Remote, Guid.Empty));
-        var found = Preview(controller.GetPreview(NetworkZone.Remote, Guid.Empty, " sco "));
-        var lan = Preview(controller.GetPreview(NetworkZone.Lan, Guid.Empty));
+        var user = Guid.NewGuid();
+        var all = Preview(controller.GetPreview(NetworkZone.Remote, user));
+        var found = Preview(controller.GetPreview(NetworkZone.Remote, user, " sco "));
+        var lan = Preview(controller.GetPreview(NetworkZone.Lan, user));
 
         Assert.Equal((2, 1), (all.HiddenMovies, all.HiddenSeries));
         Assert.Equal((2, 1), (all.MatchingMovies, all.MatchingSeries));
@@ -184,6 +185,29 @@ public sealed class ControllerTests(PluginInstance plugin)
         Assert.Equal((1, 0), (found.MatchingMovies, found.MatchingSeries));
         Assert.Equal([_library.Scope4K.Id], found.Movies.Select(m => m.Id));
         Assert.Equal((0, 0), (lan.HiddenMovies, lan.HiddenSeries));
+    }
+
+    [Fact]
+    public void PreviewRefusesAnUnknownZoneOrAMissingUser()
+    {
+        plugin.Configure(new PluginConfiguration { Zones = [new NetworkZone { Name = "VPN", Subnets = ["100.64.0.0/10"] }] });
+        using var index = _library.Index();
+        var controller = Controller(index, _library.LibraryManager(), NetworkZone.Lan);
+        var user = Guid.NewGuid();
+
+        Assert.IsType<BadRequestResult>(controller.GetPreview("Nowhere", user).Result);
+        Assert.IsType<BadRequestResult>(controller.GetPreview(null!, user).Result);
+        Assert.IsType<BadRequestResult>(controller.GetPreview(NetworkZone.Remote, Guid.Empty).Result);
+        Assert.IsType<PreviewReport>(controller.GetPreview("vpn", user).Value);
+    }
+
+    [Fact]
+    public void ZoneValidationRefusesANullZone()
+    {
+        using var index = _library.Index();
+        var controller = Controller(index, _library.LibraryManager(), NetworkZone.Lan);
+
+        Assert.IsType<BadRequestResult>(controller.ValidateZones([null!]).Result);
     }
 
     private static PreviewReport Preview(ActionResult<PreviewReport> result) => result.Value!;
