@@ -279,6 +279,12 @@ tests/                            unit tests, e2e and local environment scripts
 flake.nix                         dev shell
 ```
 
+## AI-assisted development
+
+This plugin was developed primarily with an LLM (Claude, through Claude Code), which wrote the code, the tests and
+the documentation. The need, the specification and the expected behavior come from the author, who tested each
+design step locally and on a real Jellyfin instance, both from the LAN and remotely.
+
 ## License
 
 [GPL-3.0](LICENSE).
