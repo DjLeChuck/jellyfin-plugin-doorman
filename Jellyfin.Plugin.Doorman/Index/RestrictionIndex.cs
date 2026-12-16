@@ -24,6 +24,8 @@ namespace Jellyfin.Plugin.Doorman.Index;
 // once; snapshots are derived from them on demand.
 public sealed class RestrictionIndex : IDisposable
 {
+    private static readonly BaseItemKind[] _containerKinds = [BaseItemKind.Series, BaseItemKind.Season, BaseItemKind.BoxSet, BaseItemKind.Folder];
+
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<RestrictionIndex> _logger;
     private readonly Func<PluginConfiguration> _configuration;
@@ -95,16 +97,20 @@ public sealed class RestrictionIndex : IDisposable
     public void Dispose() => _debounceTimer.Dispose();
 
     // A dimension of 0 or a null range means unknown (not probed yet): the version stays allowed.
-    internal static bool IsBlocked(VideoFacts video, IReadOnlyList<RestrictionRule> rules)
-        => rules.Any(r => (r.Libraries.Length == 0 || r.Libraries.Any(video.Libraries.Contains))
-            && (HidesLibraries(r)
-                || (r.MinWidth > 0 && video.Width >= r.MinWidth)
-                || (r.MinHeight > 0 && video.Height >= r.MinHeight)
-                || (video.Range is { } range && r.VideoRanges.Contains(range))));
+    internal static bool IsBlocked(VideoFacts video, IReadOnlyList<Target> targets)
+        => targets.Any(t => t.Matches(video.Libraries, video.Tags)
+            && (HidesTargets(t.Rule)
+                || (t.Rule.MinWidth > 0 && video.Width >= t.Rule.MinWidth)
+                || (t.Rule.MinHeight > 0 && video.Height >= t.Rule.MinHeight)
+                || (video.Range is { } range && t.Rule.VideoRanges.Contains(range))));
 
-    // A rule naming libraries without any criterion on versions hides them whole.
+    // A rule naming libraries or tags without any criterion on versions hides them whole.
+    internal static bool HidesTargets(RestrictionRule rule)
+        => (rule.Libraries.Length > 0 || rule.Tags.Length > 0) && !HasVersionCriterion(rule);
+
+    // With tags, only the tagged part of a library goes: the library itself stays.
     internal static bool HidesLibraries(RestrictionRule rule)
-        => rule.Libraries.Length > 0 && !HasVersionCriterion(rule);
+        => rule.Tags.Length == 0 && HidesTargets(rule);
 
     internal static bool HasVersionCriterion(RestrictionRule rule)
         => rule.MinWidth > 0 || rule.MinHeight > 0 || rule.VideoRanges.Length > 0;
@@ -114,17 +120,21 @@ public sealed class RestrictionIndex : IDisposable
         IReadOnlyDictionary<Guid, IReadOnlyList<Guid>> collections,
         IReadOnlyList<RestrictionRule> rules,
         bool hideEmptyParents,
-        IReadOnlyDictionary<Guid, IReadOnlyList<Guid>>? libraryFolders = null)
+        IReadOnlyDictionary<Guid, IReadOnlyList<Guid>>? libraryFolders = null,
+        IReadOnlyCollection<ContainerFacts>? containers = null)
     {
         var blocked = new HashSet<Guid>();
         var hidden = new HashSet<Guid>();
         var sql = new HashSet<Guid>();
 
-        foreach (var group in videos.GroupBy(v => v.PrimaryVersionId ?? v.Id))
+        var targets = rules.Select(r => new Target(r, ItemTags.Clean(r.Tags))).ToArray();
+        var groups = videos.GroupBy(v => v.PrimaryVersionId ?? v.Id).ToDictionary(g => g.Key, g => g.ToList());
+        var groupTags = GroupTags(groups);
+
+        foreach (var (key, members) in groups)
         {
-            var members = group.ToList();
             var blockedCount = 0;
-            foreach (var member in members.Where(m => IsBlocked(m, rules)))
+            foreach (var member in members.Where(m => IsBlocked(m with { Tags = TagsOf(m, key, groupTags) }, targets)))
             {
                 blocked.Add(member.Id);
                 blockedCount++;
@@ -137,14 +147,14 @@ public sealed class RestrictionIndex : IDisposable
                 continue;
             }
 
-            hidden.Add(group.Key);
+            hidden.Add(key);
             hidden.UnionWith(members.Select(m => m.Id));
-            sql.Add(group.Key);
+            sql.Add(key);
 
             // Keep the SQL list short: the core already hides alternates behind their primary when both sit in
             // the same library. Alternates stored in another folder than their primary must be listed.
-            var primary = members.Find(m => m.Id == group.Key);
-            foreach (var alternate in members.Where(m => m.Id != group.Key))
+            var primary = members.Find(m => m.Id == key);
+            foreach (var alternate in members.Where(m => m.Id != key))
             {
                 if (primary is null || alternate.ParentId != primary.ParentId)
                 {
@@ -171,6 +181,16 @@ public sealed class RestrictionIndex : IDisposable
             }
         }
 
+        // A tagged series or collection goes even when it holds nothing, and even when empty parents are kept.
+        foreach (var target in targets.Where(t => t.Rule.Tags.Length > 0 && HidesTargets(t.Rule)))
+        {
+            foreach (var container in (containers ?? []).Where(c => target.Matches(c.Libraries, c.Tags)))
+            {
+                hidden.Add(container.Id);
+                sql.Add(container.Id);
+            }
+        }
+
         // The library itself, and the folders behind it, are not videos: listed here so that they cannot be
         // opened either.
         foreach (var libraryId in rules.Where(HidesLibraries).SelectMany(r => r.Libraries))
@@ -184,6 +204,18 @@ public sealed class RestrictionIndex : IDisposable
         }
 
         return new IndexSnapshot(blocked, hidden, sql);
+    }
+
+    // Tags set on one version count for all of them: the core does not copy them to local versions.
+    private static Dictionary<Guid, IReadOnlySet<string>> GroupTags(Dictionary<Guid, List<VideoFacts>> groups)
+        => groups.Where(g => g.Value.Any(v => v.Tags.Count > 0))
+            .ToDictionary(g => g.Key, g => (IReadOnlySet<string>)g.Value.SelectMany(v => v.Tags).ToHashSet(StringComparer.Ordinal));
+
+    // An extra also gets the tags of the versions of its movie.
+    private static IReadOnlySet<string> TagsOf(VideoFacts video, Guid key, Dictionary<Guid, IReadOnlySet<string>> groupTags)
+    {
+        var tags = groupTags.GetValueOrDefault(key) ?? video.Tags;
+        return groupTags.TryGetValue(video.OwnerId, out var owner) ? tags.Union(owner).ToHashSet(StringComparer.Ordinal) : tags;
     }
 
     private static void HideEmptyParents(List<VideoFacts> episodes, Func<VideoFacts, Guid> parentId, HashSet<Guid> hidden, HashSet<Guid> sql)
@@ -201,7 +233,7 @@ public sealed class RestrictionIndex : IDisposable
     private IndexSnapshot ComputeProfile(IndexData data, int[] profile)
     {
         var rules = profile.Select(i => data.Configuration.Rules[i]).ToArray();
-        var snapshot = Compute(data.Videos, data.Collections, rules, data.Configuration.HideEmptyParents, data.LibraryFolders);
+        var snapshot = Compute(data.Videos, data.Collections, rules, data.Configuration.HideEmptyParents, data.LibraryFolders, data.Containers);
         if (_logger.IsEnabled(LogLevel.Information))
         {
             var names = string.Join(", ", rules.Select(r => r.Name));
@@ -217,7 +249,7 @@ public sealed class RestrictionIndex : IDisposable
         // (IItemRepository decorator -> index -> ILibraryManager -> IItemRepository).
         // These queries carry no User, so the decorators let them through unfiltered.
         var libraryManager = _serviceProvider.GetRequiredService<ILibraryManager>();
-        var (libraryFolders, videoLibraries) = BuildLibraries(libraryManager, configuration);
+        var (libraryFolders, itemLibraries) = BuildLibraries(libraryManager, configuration);
         var videos = libraryManager.GetItemList(new InternalItemsQuery
         {
             MediaTypes = [MediaType.Video],
@@ -236,13 +268,34 @@ public sealed class RestrictionIndex : IDisposable
             DtoOptions = new DtoOptions(false),
         }).OfType<Video>()
             .Select(VideoFacts.From)
-            .Select(v => videoLibraries.TryGetValue(v.Id, out var libraries) ? v with { Libraries = libraries } : v)
+            .Select(v => itemLibraries.TryGetValue(v.Id, out var libraries) ? v with { Libraries = libraries } : v)
             .ToList();
 
         if (configuration.Rules.Any(r => r.Enabled && r.VideoRanges.Length > 0))
         {
             var ranges = ReadVideoRanges();
             videos = videos.Select(v => ranges.TryGetValue(v.Id, out var range) ? v with { Range = range } : v).ToList();
+        }
+
+        var containers = new List<ContainerFacts>();
+        var wanted = ItemTags.Clean(configuration.Rules.Where(r => r.Enabled).SelectMany(r => r.Tags));
+        if (wanted.Length > 0)
+        {
+            var tags = ReadTags(wanted);
+            videos = videos.Select(v => v with { Tags = TagsReaching(tags, v.Id, v.SeasonId, v.SeriesId, v.OwnerId) }).ToList();
+
+            if (configuration.Rules.Any(r => r.Enabled && r.Tags.Length > 0 && HidesTargets(r)))
+            {
+                containers = libraryManager.GetItemList(new InternalItemsQuery
+                {
+                    IncludeItemTypes = _containerKinds,
+                    Recursive = true,
+                    DtoOptions = new DtoOptions(false),
+                })
+                    .Where(i => tags.ContainsKey(i.Id))
+                    .Select(i => new ContainerFacts(i.Id, tags[i.Id], itemLibraries.GetValueOrDefault(i.Id) ?? []))
+                    .ToList();
+            }
         }
 
         var collections = new Dictionary<Guid, IReadOnlyList<Guid>>();
@@ -263,7 +316,16 @@ public sealed class RestrictionIndex : IDisposable
             }
         }
 
-        return new IndexData(videos, collections, libraryFolders, configuration);
+        return new IndexData(videos, containers, collections, libraryFolders, configuration);
+    }
+
+    private static HashSet<string> TagsReaching(Dictionary<Guid, HashSet<string>> tags, params Guid[] ids)
+        => ids.SelectMany(id => tags.GetValueOrDefault(id) ?? []).ToHashSet(StringComparer.Ordinal);
+
+    private Dictionary<Guid, HashSet<string>> ReadTags(string[] wanted)
+    {
+        using var context = _serviceProvider.GetRequiredService<IDbContextFactory<JellyfinDbContext>>().CreateDbContext();
+        return ItemTags.Read(context.ItemValuesMap.AsNoTracking(), context.AncestorIds.AsNoTracking(), wanted);
     }
 
     private Dictionary<Guid, VideoRangeCategory> ReadVideoRanges()
@@ -272,14 +334,16 @@ public sealed class RestrictionIndex : IDisposable
         return VideoRanges.Read(context.MediaStreamInfos.AsNoTracking());
     }
 
-    // For each library named by a rule: its physical folders, and the videos they hold.
-    private (Dictionary<Guid, IReadOnlyList<Guid>> Folders, Dictionary<Guid, List<Guid>> VideoLibraries) BuildLibraries(
+    // For each library named by a rule: its physical folders, and the videos and containers they hold.
+    private (Dictionary<Guid, IReadOnlyList<Guid>> Folders, Dictionary<Guid, List<Guid>> ItemLibraries) BuildLibraries(
         ILibraryManager libraryManager,
         PluginConfiguration configuration)
     {
         var folders = new Dictionary<Guid, IReadOnlyList<Guid>>();
-        var videoLibraries = new Dictionary<Guid, List<Guid>>();
-        foreach (var rule in configuration.Rules.Where(r => r.Enabled))
+        var itemLibraries = new Dictionary<Guid, List<Guid>>();
+        var enabled = configuration.Rules.Where(r => r.Enabled).ToArray();
+        var tagged = enabled.Where(r => r.Tags.Length > 0).SelectMany(r => r.Libraries).ToHashSet();
+        foreach (var rule in enabled)
         {
             foreach (var libraryId in rule.Libraries.Where(id => !folders.ContainsKey(id)))
             {
@@ -310,19 +374,30 @@ public sealed class RestrictionIndex : IDisposable
                     GroupByPresentationUniqueKey = false,
                 });
 
-                foreach (var videoId in videoIds)
+                // Only a rule with tags looks up the library of a container.
+                IEnumerable<Guid> containerIds = !tagged.Contains(libraryId) ? [] : libraryManager.GetItemIds(new InternalItemsQuery
                 {
-                    if (!videoLibraries.TryGetValue(videoId, out var libraries))
+                    TopParentIds = library.PhysicalFolderIds,
+                    IncludeItemTypes = _containerKinds,
+                    Recursive = true,
+                });
+
+                foreach (var itemId in videoIds.Concat(containerIds))
+                {
+                    if (!itemLibraries.TryGetValue(itemId, out var libraries))
                     {
-                        videoLibraries[videoId] = libraries = [];
+                        itemLibraries[itemId] = libraries = [];
                     }
 
-                    libraries.Add(libraryId);
+                    if (!libraries.Contains(libraryId))
+                    {
+                        libraries.Add(libraryId);
+                    }
                 }
             }
         }
 
-        return (folders, videoLibraries);
+        return (folders, itemLibraries);
     }
 
     private void SafeRebuild()
@@ -341,8 +416,18 @@ public sealed class RestrictionIndex : IDisposable
     }
 }
 
+// A rule with its tags cleaned once.
+internal sealed record Target(RestrictionRule Rule, IReadOnlyList<string> Tags)
+{
+    // Libraries and tags narrow together; any of each is enough.
+    public bool Matches(IReadOnlyList<Guid> libraries, IReadOnlySet<string> tags)
+        => (Rule.Libraries.Length == 0 || Rule.Libraries.Any(libraries.Contains))
+            && (Rule.Tags.Length == 0 || Tags.Any(tags.Contains));
+}
+
 internal sealed record IndexData(
     IReadOnlyList<VideoFacts> Videos,
+    IReadOnlyList<ContainerFacts> Containers,
     IReadOnlyDictionary<Guid, IReadOnlyList<Guid>> Collections,
     IReadOnlyDictionary<Guid, IReadOnlyList<Guid>> LibraryFolders,
     PluginConfiguration Configuration)

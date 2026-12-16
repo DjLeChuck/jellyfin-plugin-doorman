@@ -60,7 +60,7 @@ public static class RuleSelector
                 problems.Add($"rule '{rule.Name}' has no zone and never applies");
             }
 
-            if (!RestrictionIndex.HasVersionCriterion(rule) && rule.Libraries.Length == 0)
+            if (!RestrictionIndex.HasVersionCriterion(rule) && rule.Libraries.Length == 0 && rule.Tags.Length == 0)
             {
                 problems.Add($"rule '{rule.Name}' has no criterion and blocks nothing");
             }

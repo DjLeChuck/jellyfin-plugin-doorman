@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Jellyfin.Data.Enums;
 using Jellyfin.Plugin.Doorman.Configuration;
 using Jellyfin.Plugin.Doorman.Diagnostics;
 using Jellyfin.Plugin.Doorman.Index;
@@ -52,6 +53,19 @@ public class DoormanController : ControllerBase
             [.. RuleSelector.Validate(configuration), .. unknownLibraries],
             _zone.ResolveZone());
     }
+
+    // The tags carried by anything video, for the rule editor. The query has no user: nothing is filtered.
+    [HttpGet("Tags")]
+    public ActionResult<IReadOnlyList<string>> GetTags()
+        => Ok(_libraryManager.GetTagNames(new InternalItemsQuery
+        {
+            IncludeItemTypes =
+            [
+                BaseItemKind.Movie, BaseItemKind.Series, BaseItemKind.Season, BaseItemKind.Episode, BaseItemKind.Video,
+                BaseItemKind.MusicVideo, BaseItemKind.BoxSet, BaseItemKind.Folder,
+            ],
+            Recursive = true,
+        }));
 
     // Checked here so that the page accepts exactly what the resolver will read.
     [HttpPost("ValidateZones")]

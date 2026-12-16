@@ -27,20 +27,25 @@ const strings = {
         from: 'When connecting from', who: 'For whom', appliesTo: 'Applies to',
         allExcept: 'Everyone except the selected users', only: 'Only the selected users',
         users: 'Selected users', what: 'What to block',
-        hide: 'Hide whole libraries', byVersion: 'Block some versions',
+        hide: 'Hide libraries or tags', byVersion: 'Block some versions',
         noResolution: 'None (do not block by resolution)',
         ranges: 'Blocked video ranges (HDR, Dolby Vision)',
         rangesHelp: 'Without Dolby Vision support, a screen shows profile 5 with wrong colors. Other Dolby Vision videos can usually be played as HDR10, HLG or standard video.',
         range_DolbyVision: 'Dolby Vision profile 5', range_DolbyVisionWithFallback: 'Other Dolby Vision', range_Hdr10: 'HDR10 and HDR10+', range_Hlg: 'HLG',
         preset: 'Blocked resolution', andAbove: '{0} and above', custom: 'Custom',
         librariesToHide: 'Libraries to hide', librariesLimit: 'Only in these libraries', limit: 'Only in some libraries',
+        tagsToHide: 'Tags to hide', tagsLimit: 'Only with these tags', limitTags: 'Only with some tags',
+        anyTag: 'any', moreTags: '{0} more: use the search to find them.',
+        noTarget: 'Select at least one library or one tag, otherwise this rule blocks nothing.',
+        noTagLimit: 'No tag selected: the rule applies whatever the tags.',
+        tagsHelp: 'An item with any of these tags is targeted, as is everything below it: the episodes of a tagged series, the videos of a tagged folder. Tagging a collection does not reach its movies.',
+        tagged: 'tag {0}', tagInLibraries: '{0} in {1}',
         none: 'none', search: 'Search',
         width: 'Width from (0: not used)', height: 'Height from (0: not used)',
-        noLibrary: 'Select at least one library, otherwise this rule blocks nothing.',
         noZone: 'Select at least one zone, otherwise this rule never applies.',
         noLimit: 'No library selected: the rule applies to all of them.',
         noCriterion: 'Choose a resolution or a video range, otherwise this rule blocks nothing.',
-        fixRules: 'A rule limited to libraries needs a resolution or a video range. To hide them whole, choose "Hide whole libraries".',
+        fixRules: 'A rule limited to libraries or tags needs a resolution or a video range. To hide them whole, choose "Hide libraries or tags".',
         unknown: 'Unknown', save: 'Save',
         sumOff: 'disabled', sumHides: 'hides {0}', sumFrom: '{0} blocked', sumOnly: 'only {0}', sumExcept: 'except {0}',
         fixZones: 'Fix the zones before saving.',
@@ -73,20 +78,25 @@ const strings = {
         from: 'Lors d\u2019une connexion depuis', who: 'Pour qui', appliesTo: 'S\u2019applique \u00e0',
         allExcept: 'Tout le monde sauf les utilisateurs choisis', only: 'Seulement les utilisateurs choisis',
         users: 'Utilisateurs choisis', what: 'Que bloquer',
-        hide: 'Masquer des biblioth\u00e8ques enti\u00e8res', byVersion: 'Bloquer certaines versions',
+        hide: 'Masquer des biblioth\u00e8ques ou des tags', byVersion: 'Bloquer certaines versions',
         noResolution: 'Aucune (ne pas bloquer selon la r\u00e9solution)',
         ranges: 'Plages vid\u00e9o bloqu\u00e9es (HDR, Dolby Vision)',
         rangesHelp: 'Un \u00e9cran sans Dolby Vision affiche le profil 5 avec des couleurs fausses. Les autres vid\u00e9os Dolby Vision se lisent en g\u00e9n\u00e9ral en HDR10, en HLG ou en vid\u00e9o standard.',
         range_DolbyVision: 'Dolby Vision profil 5', range_DolbyVisionWithFallback: 'Autre Dolby Vision', range_Hdr10: 'HDR10 et HDR10+', range_Hlg: 'HLG',
         preset: 'R\u00e9solution bloqu\u00e9e', andAbove: '{0} et +', custom: 'Personnalis\u00e9e',
         librariesToHide: 'Biblioth\u00e8ques \u00e0 masquer', librariesLimit: 'Seulement dans ces biblioth\u00e8ques', limit: 'Seulement dans certaines biblioth\u00e8ques',
+        tagsToHide: 'Tags \u00e0 masquer', tagsLimit: 'Seulement avec ces tags', limitTags: 'Seulement avec certains tags',
+        anyTag: 'tous', moreTags: '{0} de plus : la recherche permet de les retrouver.',
+        noTarget: 'Choisissez au moins une biblioth\u00e8que ou un tag, sinon cette r\u00e8gle ne bloque rien.',
+        noTagLimit: 'Aucun tag choisi : la r\u00e8gle s\u2019applique quels que soient les tags.',
+        tagsHelp: 'Un \u00e9l\u00e9ment qui porte l\u2019un de ces tags est vis\u00e9, ainsi que tout ce qu\u2019il contient : les \u00e9pisodes d\u2019une s\u00e9rie tagu\u00e9e, les vid\u00e9os d\u2019un dossier tagu\u00e9. Taguer une collection n\u2019atteint pas ses films.',
+        tagged: 'tag {0}', tagInLibraries: '{0} dans {1}',
         none: 'aucun', search: 'Rechercher',
         width: 'Largeur \u00e0 partir de (0 : ignor\u00e9e)', height: 'Hauteur \u00e0 partir de (0 : ignor\u00e9e)',
-        noLibrary: 'Choisissez au moins une biblioth\u00e8que, sinon cette r\u00e8gle ne bloque rien.',
         noZone: 'Choisissez au moins une zone, sinon cette r\u00e8gle ne s\u2019applique jamais.',
         noLimit: 'Aucune biblioth\u00e8que choisie : la r\u00e8gle s\u2019applique \u00e0 toutes.',
         noCriterion: 'Choisissez une r\u00e9solution ou une plage vid\u00e9o, sinon cette r\u00e8gle ne bloque rien.',
-        fixRules: 'Une r\u00e8gle limit\u00e9e \u00e0 des biblioth\u00e8ques demande une r\u00e9solution ou une plage vid\u00e9o. Pour les masquer enti\u00e8res, choisissez \u00ab Masquer des biblioth\u00e8ques enti\u00e8res \u00bb.',
+        fixRules: 'Une r\u00e8gle limit\u00e9e \u00e0 des biblioth\u00e8ques ou des tags demande une r\u00e9solution ou une plage vid\u00e9o. Pour les masquer enti\u00e8rement, choisissez \u00ab Masquer des biblioth\u00e8ques ou des tags \u00bb.',
         unknown: 'Inconnu', save: 'Enregistrer',
         sumOff: 'd\u00e9sactiv\u00e9e', sumHides: 'masque {0}', sumFrom: '{0} bloqu\u00e9', sumOnly: 'seulement {0}', sumExcept: 'sauf {0}',
         fixZones: 'Corrigez les zones avant d\u2019enregistrer.',
@@ -120,6 +130,10 @@ const escapeHtml = (value) => String(value ?? '')
 // The server writes ids with or without dashes depending on the endpoint.
 const normalizeId = (id) => String(id).replace(/-/g, '').toLowerCase();
 
+// Tags compare as on the server: case, accents and punctuation do not count.
+const cleanTag = (tag) => tag.normalize('NFD').replace(/\p{Mn}/gu, '').toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+
 const checkbox = (group, value, label, checked) => `
     <label class="checkboxContainer">
         <input is="emby-checkbox" type="checkbox" data-group="${group}" data-label="${escapeHtml(label)}" value="${escapeHtml(value)}" ${checked ? 'checked' : ''}>
@@ -149,6 +163,25 @@ const updateSummary = (details) => {
     const shown = names.length > 5 ? `${names.slice(0, 5).join(', ')} (+${names.length - 5})` : names.join(', ');
     details.querySelector('summary').textContent = `${details.dataset.title} : ${shown || details.dataset.empty}`;
 };
+
+// Metadata providers bring thousands of tags: only the selection and the first matches are built.
+const tagLimit = 50;
+const tagOptions = (tags, selected, term) => {
+    const others = tags.filter((o) => !selected.includes(o.value) && o.label.toLocaleLowerCase().includes(term));
+    const chosen = withUnknown(tags, selected).filter((o) => selected.includes(o.value));
+    return chosen.concat(others.slice(0, tagLimit))
+        .map((o) => checkbox('tag', o.value, o.label, selected.includes(o.value))).join('')
+        + (others.length > tagLimit ? `<p>${escapeHtml(t('moreTags', others.length - tagLimit))}</p>` : '');
+};
+
+const tagPicker = (tags, selected) => `
+    <details class="dm-picker" style="margin-bottom: 1.5em">
+        <summary style="cursor: pointer; padding: .5em 0"></summary>
+        <p style="opacity: .7">${escapeHtml(t('tagsHelp'))}</p>
+        ${tags.length > searchThreshold
+        ? `<div class="inputContainer"><input is="emby-input" type="text" class="dm-search dm-tagSearch" label="${escapeHtml(t('search'))}"></div>` : ''}
+        <div class="dm-tagOptions" style="max-height: 20em; overflow-y: auto">${tagOptions(tags, selected, '')}</div>
+    </details>`;
 
 const hasSize = (rule) => rule.MinWidth > 0 || rule.MinHeight > 0;
 
@@ -238,6 +271,7 @@ export default function (view) {
     const blockMode = (rule) => modes.get(rule) ?? savedMode(rule);
     let libraries = [];
     let users = [];
+    let tags = [];
 
     const find = (selector) => view.querySelector(selector);
 
@@ -265,10 +299,11 @@ export default function (view) {
         || Number(element.querySelector('.dm-minHeight').value) > 0
         || Boolean(element.querySelector('[data-group="range"]:checked'));
 
-    // Saved as is, such a rule would hide its libraries whole instead of blocking some of their versions.
+    // Saved as is, such a rule would hide its libraries or tags whole instead of blocking some of their versions.
     const wouldHide = () => Array.from(view.querySelectorAll('[data-rule]'))
         .some((element) => element.querySelector('.dm-block').value === 'versions' && !hasCriterion(element)
-            && element.querySelector('.dm-limit').checked && element.querySelector('[data-group="library"]:checked'));
+            && ((element.querySelector('.dm-limit').checked && element.querySelector('[data-group="library"]:checked'))
+                || (element.querySelector('.dm-limitTags').checked && element.querySelector('[data-group="tag"]:checked'))));
 
     // Fields that depend on the choices made in a rule.
     const refreshRule = (element) => {
@@ -286,14 +321,23 @@ export default function (view) {
             element.querySelector('.dm-minHeight').value = 0;
         }
 
-        // The libraries are what a hiding rule is about; a rule blocking versions only limits itself to some on demand.
+        // Libraries and tags are what a hiding rule is about; a rule blocking versions only limits itself to some on demand.
         const limited = element.querySelector('.dm-limit').checked;
-        element.querySelector('.dm-limitOption').style.display = mode === 'hide' ? 'none' : '';
+        const limitedTags = element.querySelector('.dm-limitTags').checked;
+        element.querySelectorAll('.dm-limitOption').forEach((o) => { o.style.display = mode === 'hide' ? 'none' : ''; });
         const libraryPicker = element.querySelector('.dm-libraries');
         libraryPicker.style.display = mode === 'hide' || limited ? '' : 'none';
-        const details = libraryPicker.querySelector('details');
-        details.dataset.title = t(mode === 'hide' ? 'librariesToHide' : 'librariesLimit');
-        details.dataset.empty = t('none');
+        const tagList = element.querySelector('.dm-tags');
+        tagList.style.display = mode === 'hide' || limitedTags ? '' : 'none';
+
+        // With tags, the libraries of a hiding rule only say where to look.
+        const tagged = Boolean(element.querySelector('[data-group="tag"]:checked'));
+        const libraryDetails = libraryPicker.querySelector('details');
+        libraryDetails.dataset.title = t(mode === 'hide' && !tagged ? 'librariesToHide' : 'librariesLimit');
+        libraryDetails.dataset.empty = t('none');
+        const tagDetails = tagList.querySelector('details');
+        tagDetails.dataset.title = t(mode === 'hide' ? 'tagsToHide' : 'tagsLimit');
+        tagDetails.dataset.empty = t('none');
         element.querySelectorAll('details').forEach(updateSummary);
 
         const warnings = [];
@@ -301,8 +345,8 @@ export default function (view) {
             warnings.push(t('noZone'));
         }
 
-        if (mode === 'hide' && !element.querySelector('[data-group="library"]:checked')) {
-            warnings.push(t('noLibrary'));
+        if (mode === 'hide' && !tagged && !element.querySelector('[data-group="library"]:checked')) {
+            warnings.push(t('noTarget'));
         }
 
         if (mode === 'versions' && !hasCriterion(element)) {
@@ -311,6 +355,10 @@ export default function (view) {
 
         if (mode === 'versions' && limited && !element.querySelector('[data-group="library"]:checked')) {
             warnings.push(t('noLimit'));
+        }
+
+        if (mode === 'versions' && limitedTags && !tagged) {
+            warnings.push(t('noTagLimit'));
         }
 
         element.querySelector('.dm-warning').innerHTML = warnings.map((w) => `<p style="color: #f0a020">${escapeHtml(w)}</p>`).join('');
@@ -329,15 +377,19 @@ export default function (view) {
             parts.push(t('sumExcept', users));
         }
 
-        const libraryNames = element.querySelector('.dm-libraries').style.display === 'none' ? '' : names('library');
+        const shown = (container, group) => (element.querySelector(container).style.display === 'none' ? '' : names(group));
+        const libraryNames = shown('.dm-libraries', 'library');
+        const tagNames = shown('.dm-tags', 'tag');
+        const tagPart = tagNames ? t('tagged', tagNames) : '';
         if (element.querySelector('.dm-block').value === 'hide') {
-            parts.push(t('sumHides', libraryNames || t('none')));
+            const hidden = tagPart && libraryNames ? t('tagInLibraries', tagPart, libraryNames) : tagPart || libraryNames;
+            parts.push(t('sumHides', hidden || t('none')));
         } else {
             const key = element.querySelector('.dm-preset').value;
             const custom = `\u2265 ${element.querySelector('.dm-minWidth').value || 0} \u00d7 ${element.querySelector('.dm-minHeight').value || 0}`;
             const size = presets[key] ? t('andAbove', presets[key].label) : key === 'custom' ? custom : '';
             const blocked = [size, names('range')].filter(Boolean).join(', ');
-            parts.push(blocked ? t('sumFrom', blocked) : '', libraryNames);
+            parts.push(blocked ? t('sumFrom', blocked) : '', libraryNames, tagPart);
         }
 
         if (!element.querySelector('.dm-ruleEnabled').checked) {
@@ -401,6 +453,13 @@ export default function (view) {
                     </label>
                 </div>
                 <div class="dm-libraries">${picker('library', '', '', libraries, rule.Libraries)}</div>
+                <div class="dm-limitOption">
+                    <label class="checkboxContainer">
+                        <input is="emby-checkbox" type="checkbox" class="dm-limitTags" ${blockMode(rule) === 'versions' && rule.Tags.length ? 'checked' : ''}>
+                        <span>${escapeHtml(t('limitTags'))}</span>
+                    </label>
+                </div>
+                <div class="dm-tags">${tagPicker(tags, rule.Tags)}</div>
                 <div class="dm-warning"></div>
                 <button is="emby-button" type="button" class="raised dm-removeRule"><span>${escapeHtml(t('removeRule'))}</span></button>
             </details>`).join('');
@@ -446,6 +505,7 @@ export default function (view) {
             rule.UserMode = element.querySelector('.dm-userMode').value;
             rule.Users = checked('user');
             rule.Libraries = element.querySelector('.dm-libraries').style.display === 'none' ? [] : checked('library');
+            rule.Tags = element.querySelector('.dm-tags').style.display === 'none' ? [] : checked('tag');
             const hide = element.querySelector('.dm-block').value === 'hide';
             modes.set(rule, hide ? 'hide' : 'versions');
             rule.VideoRanges = hide ? [] : checked('range');
@@ -522,10 +582,11 @@ export default function (view) {
         translate();
         Dashboard.showLoadingMsg();
         try {
-            const [config, folders, allUsers] = await Promise.all([
+            const [config, folders, allUsers, allTags] = await Promise.all([
                 ApiClient.getPluginConfiguration(pluginId),
                 ApiClient.getVirtualFolders(),
-                ApiClient.getUsers()
+                ApiClient.getUsers(),
+                ApiClient.getJSON(ApiClient.getUrl('Doorman/Tags'))
             ]);
             configuration = config;
             openRules = new WeakSet(config.Rules.length === 1 ? config.Rules : []);
@@ -539,7 +600,10 @@ export default function (view) {
             configuration.Rules.forEach((rule) => {
                 rule.Users = rule.Users.map(normalizeId);
                 rule.Libraries = rule.Libraries.map(normalizeId);
+                // Another spelling of a tag must find its entry instead of showing as unknown.
+                rule.Tags = rule.Tags.map((tag) => allTags.find((known) => cleanTag(known) === cleanTag(tag)) ?? tag);
             });
+            tags = allTags.map((tag) => ({ value: tag, label: tag }));
             libraries = folders.map((f) => ({ value: normalizeId(f.ItemId), label: f.Name }));
             users = allUsers.map((u) => ({ value: normalizeId(u.Id), label: u.Name }));
             find('.dm-previewUser').innerHTML = users
@@ -573,7 +637,7 @@ export default function (view) {
         } else if (has('dm-addRule')) {
             const rule = {
                 Name: t('newRule'), Enabled: true, Zones: ['Remote'], UserMode: 'AllExcept',
-                Users: [], Libraries: [], MinWidth: uhd.width, MinHeight: uhd.height, VideoRanges: []
+                Users: [], Libraries: [], Tags: [], MinWidth: uhd.width, MinHeight: uhd.height, VideoRanges: []
             };
             configuration.Rules.push(rule);
             openRules.add(rule);
@@ -608,6 +672,13 @@ export default function (view) {
         }
 
         const term = event.target.value.toLocaleLowerCase();
+        if (event.target.classList.contains('dm-tagSearch')) {
+            const output = event.target.closest('details').querySelector('.dm-tagOptions');
+            const selected = Array.from(output.querySelectorAll('[data-group]:checked'), (c) => c.value);
+            output.innerHTML = tagOptions(tags, selected, term);
+            return;
+        }
+
         event.target.closest('details').querySelectorAll('[data-group]').forEach((box) => {
             const label = box.closest('label');
             label.style.display = label.textContent.toLocaleLowerCase().includes(term) ? '' : 'none';

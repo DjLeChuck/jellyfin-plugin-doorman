@@ -5,8 +5,8 @@ Guidance for AI coding agents working in this repository. See `README.md` for wh
 ## Project
 
 Jellyfin 12.4 plugin (C#, .NET 10) that hides media versions depending on the client's network zone and user.
-Zones and rules are in place with resolution, video range (HDR, Dolby Vision) and libraries as criteria;
-tags are still to come. Only videos are in scope. The goal is a robust, shareable plugin.
+Zones and rules are in place with resolution, video range (HDR, Dolby Vision), libraries and tags as criteria.
+Only videos are in scope. The goal is a robust, shareable plugin.
 
 ## Environment
 
@@ -80,6 +80,11 @@ tests/
 - **A rule with libraries and no criterion hides them whole**: the videos, plus the library and its physical
   folders. "My Media" is built in memory, hence the `IUserViewManager` decorator. An item does not know its
   library: the index queries each library named by a rule through `TopParentIds`.
+- **Tags are matched as the core matches blocked tags**: own, ancestors (`AncestorIds`, which holds a season
+  without a folder), series and season, read by `ItemTags` for the tags the rules name. Do not use
+  `GetInheritedTags`. They are united over a version group, since the core does not copy them to local versions,
+  and extras get those of their `OwnerId`. A rule with tags and no criterion also hides the tagged containers,
+  whatever `HideEmptyParents`, and never the library itself.
 - **A version is blocked** when an applicable rule blocks it; unknown dimensions (0) and ranges (null) are allowed. **An item is
   hidden** when all its versions are blocked; seasons, series and BoxSets with no visible child are hidden too.
 - **Video ranges are `VideoRangeCategory` values**, derived from `MediaStreamInfos` in one query by `VideoRanges`

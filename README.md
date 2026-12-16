@@ -5,13 +5,13 @@
 A Jellyfin 12.4 plugin that restricts what clients can see and play, depending on their network zone
 and user.
 
-> **Status: in development (v0.1.0.0).** Rules can use the resolution, the video range (HDR, Dolby Vision) and
-> the library, and nothing is published yet. The
+> **Status: in development (v0.1.0.0).** Rules can use the resolution, the video range (HDR, Dolby Vision), the
+> library and tags, and nothing is published yet. The
 > plugin is about videos: other media are not handled.
 
 ## What it does
 
-Rules block media versions, or hide whole libraries. By default one rule blocks everything at or above 4K for clients outside the
+Rules block media versions, or hide whole libraries and tagged titles. By default one rule blocks everything at or above 4K for clients outside the
 networks Jellyfin considers local:
 
 - an item whose **every** version is blocked disappears from lists, search, latest, next up, genres and
@@ -40,6 +40,13 @@ analyzed by the library scan. SDR versions, and versions with no analyzed stream
 A rule can also be limited to some libraries. With a resolution threshold or ranges, it only blocks the versions
 found there. Without any, it hides those libraries altogether: their videos, and the library itself in
 *My Media*.
+
+A rule can be limited to some tags in the same way: an item carrying any of them is targeted, with everything
+below it (the episodes of a tagged series or season, the videos of a tagged folder) and the extras of a tagged
+movie. A tag set on one version counts for all of them. Tags compare as in Jellyfin: case, accents and
+punctuation do not count. Without a resolution or a range, what is targeted is hidden, including tagged series,
+seasons and collections. Tagging a collection does not reach its movies. With both libraries and tags, a video
+must match both, and the library stays in *My Media*.
 
 ## Zones and rules
 
@@ -145,7 +152,8 @@ Settings are stored in the plugin XML file
 | `UserMode`, `Users` | `AllExcept` or `Only` the listed user ids |
 | `Libraries` | Library ids the rule is limited to (empty: all). `ItemId` in `GET /Library/VirtualFolders` |
 | `MinWidth`, `MinHeight` | Block versions at least this wide or tall (0: not used) |
-| `VideoRanges` | Block versions in these ranges, see above. With neither size nor range, `Libraries` are hidden |
+| `Tags` | Tags the rule is limited to, any of them (empty: all) |
+| `VideoRanges` | Block versions in these ranges, see above. With neither size nor range, what `Libraries` and `Tags` target is hidden |
 
 Example, with a Tailscale zone:
 
@@ -196,11 +204,11 @@ The scripts in `tests/` are plain bash (they need `curl`, `jq`, `ffmpeg` and `sq
 real Jellyfin from the dev shell, with state under `.dev/` (git-ignored).
 
 1. `tests/local/make-media.sh <dir>`: generates a tiny synthetic library with ffmpeg (4K only,
-   1080p + 4K, 1080p only, 3840x1600, HDR10, HLG, Dolby Vision, series, and a private library).
+   1080p + 4K, 1080p only, 3840x1600, HDR10, HLG, Dolby Vision, series, tagged titles, and a private library).
 2. `dotnet build -c Release`.
 3. `tests/local/start-server.sh`: copies the plugin and starts Jellyfin.
 4. `tests/local/provision.sh`: runs the setup wizard, creates the libraries, the test user, a rule
-   hiding the private library and one blocking Dolby Vision.
+   hiding the private library, one hiding a tag and one blocking Dolby Vision.
 5. `tests/local/set-lan.sh bogus|reset`: sets a bogus LAN subnet (`bogus`) or restores the default
    (`reset`). The script itself always talks to `127.0.0.1`, which stays local. To act as a remote
    client, reach the server through the machine's own non-loopback address (for example
@@ -242,7 +250,7 @@ dotnet test
 
 ## Roadmap
 
-Tags as a rule criterion; CI, a `manifest.json` repository and a license.
+CI, a `manifest.json` repository and a license.
 
 ## Layout
 

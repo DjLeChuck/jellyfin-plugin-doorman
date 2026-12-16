@@ -53,6 +53,24 @@ clip "$root/shows/Obsidian Show (2022)/Season 01/Obsidian Show (2022) S01E01.mkv
 clip "$root/shows/Obsidian Show (2022)/Season 01/Obsidian Show (2022) S01E02.mkv" 3840x2160
 clip "$root/shows/Daylight Show (2021)/Season 01/Daylight Show (2021) S01E01.mkv" 1920x1080
 
+# Tags: Juniper carries one on its second version only, and has a trailer. Nettle Show carries it on the series.
+clip "$root/movies/Juniper (2015)/Juniper (2015) - 1080p.mkv" 1920x1080
+clip "$root/movies/Juniper (2015)/Juniper (2015) - 720p.mkv" 1280x720
+clip "$root/movies/Juniper (2015)/trailers/Teaser.mkv" 640x360
+cat >"$root/movies/Juniper (2015)/Juniper (2015) - 720p.nfo" <<'NFO'
+<movie>
+  <title>Juniper</title>
+  <tag>Secret-Tag</tag>
+</movie>
+NFO
+clip "$root/shows/Nettle Show (2020)/Season 01/Nettle Show (2020) S01E01.mkv" 1280x720
+cat >"$root/shows/Nettle Show (2020)/tvshow.nfo" <<'NFO'
+<tvshow>
+  <title>Nettle Show</title>
+  <tag>Secret-Tag</tag>
+</tvshow>
+NFO
+
 # Private: a home video library that a rule hides altogether, with a folder and local metadata.
 clip "$root/private/Marmalade.mkv" 1280x720
 clip "$root/private/Trip/Pelican.mkv" 1280x720

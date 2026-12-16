@@ -69,12 +69,18 @@ mixed=$(find_id Chimera)
 private=$(curl -s -H "$h" "$JF_URL/Library/VirtualFolders" | jq -r '.[] | select(.Name == "Private") | .ItemId')
 hidden=$(curl -s -H "$h" "$JF_URL/Items?Recursive=true&ParentId=$private&IncludeItemTypes=Video" | jq -r '.Items[] | select(.Name == "Marmalade") | .Id')
 
-# Add the library and range rules next to the default one.
+juniper=$(find_path "Juniper (2015)")
+trailer=$(curl -s -H "$h" "$JF_URL/Items/$juniper/LocalTrailers?userId=$(curl -s -H "$h" "$JF_URL/Users/Me" | jq -r .Id)" | jq -r '.[0].Id')
+nettle=$(curl -s -H "$h" "$JF_URL/Items?Recursive=true&IncludeItemTypes=Series" | jq -r '.Items[] | select(.Name == "Nettle Show") | .Id')
+episode=$(curl -s -H "$h" "$JF_URL/Items?Recursive=true&ParentId=$nettle&IncludeItemTypes=Episode" | jq -r '.Items[0].Id')
+
+# Add the library, range and tag rules next to the default one.
 plugin=$JF_URL/Plugins/3f6c1d2a-8b4e-4c7a-9e51-6d2b7a9c4e10/Configuration
 curl -s -H "$h" "$plugin" |
     jq --arg lib "$private" 'def rule(name): {Name: name, Enabled: true, Zones: ["Remote"], UserMode: "AllExcept",
-            Users: [], Libraries: [], MinWidth: 0, MinHeight: 0, VideoRanges: []};
-        .Rules |= (map(select(.Name != "Private stays home" and .Name != "No Dolby Vision away from home")) + [
+            Users: [], Libraries: [], Tags: [], MinWidth: 0, MinHeight: 0, VideoRanges: []};
+        .Rules |= (map(select(.Name != "Private stays home" and .Name != "No Dolby Vision away from home" and .Name != "Tagged stays home")) + [
+            rule("Tagged stays home") + {Tags: ["secret tag"]},
             rule("Private stays home") + {Libraries: [$lib]},
             rule("No Dolby Vision away from home") + {VideoRanges: ["DolbyVision", "DolbyVisionWithFallback"]}])' |
     curl -sf -o /dev/null -X POST -H "$h" -H "$json" -d @- "$plugin"
@@ -94,3 +100,8 @@ echo "export HIDDEN_LIB=$private"
 echo "export HIDDEN_ITEM=$hidden"
 echo "export HIDDEN_SEARCH=Marmalade"
 echo "export HIDDEN_GENRE=Secretgenre"
+echo "export TAGGED_MOVIE=$juniper"
+echo "export TAGGED_EXTRA=$trailer"
+echo "export TAGGED_SERIES=$nettle"
+echo "export TAGGED_EPISODE=$episode"
+echo "export TAG=Secret-Tag"

@@ -152,6 +152,28 @@ if [[ -n "${HIDDEN_LIB:-}" ]]; then
     row "Anonymous library image" "$(curl -s -o /dev/null -w '%{http_code}' "$JF_URL/Items/$HIDDEN_LIB/Images/Primary")"
 fi
 
+# A tag hidden by a rule: a movie with versions, its extra, a series and one of its episodes. All of these are
+# non-zero or 20x on the LAN, and zero or 404 where the tag is hidden.
+if [[ -n "${TAGGED_MOVIE:-}" ]]; then
+    echo "== Hidden tag"
+    listed() { get "$1" | jq --arg v "$2" "[$3 | select(. == \$v)] | length"; }
+    row "Movie in /Items" "$(listed "/Items?userId=$uid&Recursive=true&IncludeItemTypes=Movie" "$TAGGED_MOVIE" '.Items[].Id')"
+    row "Series in /Items" "$(listed "/Items?userId=$uid&Recursive=true&IncludeItemTypes=Series" "$TAGGED_SERIES" '.Items[].Id')"
+    row "Episode in /Items" "$(listed "/Items?userId=$uid&Recursive=true&IncludeItemTypes=Episode" "$TAGGED_EPISODE" '.Items[].Id')"
+    # The legacy endpoint only lists tags for a library.
+    shows=$(get "/UserViews?userId=$uid" | jq -r '[.Items[] | select(.CollectionType == "tvshows")][0].Id')
+    row "Tag in /Items/Filters" "$(listed "/Items/Filters?userId=$uid&parentId=$shows&includeItemTypes=Series" "$TAG" '.Tags[]')"
+    row "Tag in /Items/Filters2" "$(listed "/Items/Filters2?userId=$uid" "$TAG" '.Tags[]?')"
+    for name in MOVIE EXTRA SERIES EPISODE; do
+        id=TAGGED_$name
+        row "GET /Items/{tagged ${name,,}}" "$(code "/Items/${!id}?userId=$uid")"
+    done
+    for name in MOVIE EXTRA EPISODE; do
+        id=TAGGED_$name
+        row "Anonymous stream, ${name,,}" "$(curl -s -o /dev/null -w '%{http_code}' -r 0-0 "$JF_URL/Videos/${!id}/stream?static=true")"
+    done
+fi
+
 if ((leaks > 0 || broken > 0)); then
     echo "FAILED: $leaks stream(s) served a file that is not offered, $broken listed item(s) inaccessible" >&2
     exit 1
