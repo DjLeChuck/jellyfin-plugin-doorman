@@ -3,7 +3,7 @@
 All notable changes to this project are documented in this file, following
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions have four parts, as Jellyfin plugins do.
 
-## [0.1.0.0] - unreleased
+## [0.1.0.0] - 2026-12-16
 
 First release, for Jellyfin 12.4.
 
