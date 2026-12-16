@@ -45,7 +45,7 @@ Jellyfin.Plugin.Doorman/
   Interception/    decorators of IItemRepository, IItemQueryHelpers, IMediaSourceManager, IUserViewManager,
                    ITVSeriesManager
   Filters/         AccessGuardFilter (MVC resource filter, answers 404), SourceFallbackFilter and
-                   BrowseExclusionFilter (MVC action filters)
+                   BrowseExclusionFilter and PlaylistFilter (MVC action filters)
   Infrastructure/  InterceptingProxy (DispatchProxy), ServiceCollectionDecoration, DatabaseOptionsConfiguration,
                    ExpressionReferenceFinder
   Diagnostics/     Log (source-generated), DecorationStatus (self-diagnostic)
@@ -88,6 +88,8 @@ tests/
   and the self-diagnostic checks it still exists.
 - **Non-recursive listings never reach the repository**: the core reads folder, collection and season children in
   memory, so `BrowseExclusionFilter` adds the hidden ids to `excludeItemIds` of `GetItems`.
+- **Playlists are the exception to filtering in SQL**: their content is read item by item, so `PlaylistFilter`
+  filters the answer. The action loads everything before paging: the filter asks for all of it and pages itself.
 - **Recognize an endpoint by its action, not its path**: routing also accepts a trailing slash. The controller and
   action names are strings, so the self-diagnostic checks they still exist.
 - **Answer 404, not 403**, so the existence of an item is not confirmed.
@@ -131,4 +133,4 @@ tests/
 ## Pitfalls
 
 - Jellyfin serves some endpoints anonymously: check `[Authorize]` in `Jellyfin.Api` before relying on a user.
-- Known gaps: API-key requests without a user are not filtered in the catalogue; playlists are not hidden.
+- Known gaps: API-key requests without a user are not filtered in the catalogue; playlists themselves are not hidden.

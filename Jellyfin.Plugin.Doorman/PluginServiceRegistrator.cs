@@ -21,7 +21,7 @@ namespace Jellyfin.Plugin.Doorman;
 
 public class PluginServiceRegistrator : IPluginServiceRegistrator
 {
-    private static readonly Type[] _filters = [typeof(AccessGuardFilter), typeof(SourceFallbackFilter), typeof(BrowseExclusionFilter)];
+    private static readonly Type[] _filters = [typeof(AccessGuardFilter), typeof(SourceFallbackFilter), typeof(BrowseExclusionFilter), typeof(PlaylistFilter)];
 
     public void RegisterServices(IServiceCollection serviceCollection, IServerApplicationHost applicationHost)
     {

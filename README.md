@@ -272,7 +272,11 @@ dotnet test
 - Folders inside a hidden library are not videos: someone who knows the id of one can still open it and read
   its name. Its videos stay hidden.
 - Actor and director names are still listed by `/Persons` for users without parental restrictions.
-- Playlists are not hidden: a playlist that only contains 4K items shows up empty.
+- Playlists themselves are not hidden: hidden items are left out of their content, so a playlist that only holds
+  4K items shows up empty. Moving an entry from a restricted zone may put it at the wrong position, since the client
+  does not see the hidden ones.
+- A movie with an allowed and a blocked version still reports the file path of its main version, which may be the
+  blocked one (`Path` in the API). The blocked file can be neither played nor downloaded.
 - More than ~32 000 hidden items needs the EF Core JSON collection mode, which the plugin enables on the
   Jellyfin database context. If it could not be applied, the self-diagnostic says so.
 

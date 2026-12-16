@@ -5,6 +5,10 @@ All notable changes to this project are documented in this file, following
 
 ## [Unreleased]
 
+### Fixed
+
+- The content of a playlist listed hidden items, with their details.
+
 ### Added
 
 - A warning, on the configuration page and in the log, when a reverse proxy that Jellyfin does not know hides

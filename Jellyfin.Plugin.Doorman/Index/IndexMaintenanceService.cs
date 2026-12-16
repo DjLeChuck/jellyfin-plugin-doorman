@@ -149,6 +149,13 @@ public sealed class IndexMaintenanceService : IHostedService, IDisposable
             DecorationStatus.Report($"ItemsController.{name}", "not found, browsing folders and collections may list hidden items");
         }
 
+        var playlists = Type.GetType(PlaylistFilter.ControllerTypeName);
+        var paging = playlists?.GetMethod(PlaylistFilter.ItemsAction)?.GetParameters().Select(p => p.Name) ?? [];
+        if (PlaylistFilter.PagingArguments.Except(paging).Any() || playlists?.GetMethod(PlaylistFilter.PlaylistAction) is null)
+        {
+            DecorationStatus.Report("PlaylistsController", "not found, playlists may list hidden items");
+        }
+
         if (!DatabaseOptionsConfiguration.JsonCollectionsApplied)
         {
             DecorationStatus.Report("EF Core collection mode", "JSON mode not applied: more than ~32000 hidden items would make remote requests fail");

@@ -67,7 +67,7 @@ public class WiringTests
     public void UnregisteredFiltersAreFound()
     {
         var options = new MvcOptions();
-        Assert.Equal(3, PluginServiceRegistrator.MissingFilters(options.Filters).Count());
+        Assert.Equal(4, PluginServiceRegistrator.MissingFilters(options.Filters).Count());
 
         var services = new ServiceCollection();
         services.AddSingleton<IItemRepository>(_ => Substitute.For<IItemRepository>());
