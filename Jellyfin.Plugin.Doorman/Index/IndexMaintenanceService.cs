@@ -83,10 +83,7 @@ public sealed class IndexMaintenanceService : IHostedService, IDisposable
             await Task.Delay(_initialDelay, _stopping.Token).ConfigureAwait(false);
             VerifyDecorations();
 
-            if (!_index.IsBuilt)
-            {
-                _index.Rebuild();
-            }
+            _index.EnsureBuilt();
         }
         catch (OperationCanceledException)
         {

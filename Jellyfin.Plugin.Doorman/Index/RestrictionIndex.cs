@@ -24,35 +24,51 @@ namespace Jellyfin.Plugin.Doorman.Index;
 // once; snapshots are derived from them on demand.
 public sealed class RestrictionIndex : IDisposable
 {
+    // Changes that never stop coming, as during a long scan, cannot postpone a rebuild beyond this many delays.
+    private const int MaxDelayFactor = 4;
+    private const int MaxDebounceSeconds = 3600;
+
     private static readonly BaseItemKind[] _containerKinds = [BaseItemKind.Series, BaseItemKind.Season, BaseItemKind.BoxSet, BaseItemKind.Folder];
 
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<RestrictionIndex> _logger;
     private readonly Func<PluginConfiguration> _configuration;
+    private readonly TimeProvider _time;
     private readonly Lock _buildLock = new();
-    private readonly Timer _debounceTimer;
+
+    // Not the build lock: library events must not wait for a build in progress.
+    private readonly Lock _scheduleLock = new();
+    private readonly ITimer _rebuildTimer;
+    private long? _pendingSince;
+    private bool _immediate;
     private volatile IndexData? _data;
 
     public RestrictionIndex(IServiceProvider serviceProvider, ILogger<RestrictionIndex> logger)
-        : this(serviceProvider, logger, () => Plugin.CurrentConfiguration)
+        : this(serviceProvider, logger, () => Plugin.CurrentConfiguration, TimeProvider.System)
     {
     }
 
-    internal RestrictionIndex(IServiceProvider serviceProvider, ILogger<RestrictionIndex> logger, Func<PluginConfiguration> configuration)
+    internal RestrictionIndex(IServiceProvider serviceProvider, ILogger<RestrictionIndex> logger, Func<PluginConfiguration> configuration, TimeProvider? time = null)
     {
         _configuration = configuration;
+        _time = time ?? TimeProvider.System;
         _serviceProvider = serviceProvider;
         _logger = logger;
-        _debounceTimer = new Timer(_ => SafeRebuild(), null, Timeout.Infinite, Timeout.Infinite);
+        _rebuildTimer = _time.CreateTimer(_ => OnRebuildDue(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
     }
-
-    public bool IsBuilt => _data is not null;
 
     public IndexSnapshot SnapshotFor(string zone, Guid? userId, UnknownUser unknownUser)
     {
+        // No need to wait for a build when no rule can apply.
+        var current = _data?.Configuration ?? _configuration();
+        if (!current.Rules.Any(r => r.Enabled && r.Zones.Contains(zone, StringComparer.OrdinalIgnoreCase)))
+        {
+            return IndexSnapshot.Empty;
+        }
+
         // Fail closed: a request that arrives before the first build waits for it instead of seeing an
         // unrestricted catalog.
-        var data = _data ?? Rebuild();
+        var data = EnsureBuilt();
         var rules = data.Configuration.Rules;
         var profile = Enumerable.Range(0, rules.Length)
             .Where(i => RuleSelector.Applies(rules[i], zone, userId, unknownUser))
@@ -65,6 +81,20 @@ public sealed class RestrictionIndex : IDisposable
         // The same instance for the same profile: the decorators recognize an exclusion list by reference.
         var key = string.Join(',', profile.Select(i => i.ToString(CultureInfo.InvariantCulture)));
         return data.Snapshots.GetOrAdd(key, _ => new Lazy<IndexSnapshot>(() => ComputeProfile(data, profile))).Value;
+    }
+
+    // Requests arriving together before the first build share it.
+    internal IndexData EnsureBuilt()
+    {
+        if (_data is { } data)
+        {
+            return data;
+        }
+
+        lock (_buildLock)
+        {
+            return _data ?? Rebuild();
+        }
     }
 
     internal IndexData Rebuild()
@@ -87,14 +117,33 @@ public sealed class RestrictionIndex : IDisposable
 
     public void ScheduleRebuild()
     {
-        var delay = TimeSpan.FromSeconds(Math.Max(1, Plugin.CurrentConfiguration.RebuildDebounceSeconds));
-        _debounceTimer.Change(delay, Timeout.InfiniteTimeSpan);
+        var delay = TimeSpan.FromSeconds(Math.Clamp(_configuration().RebuildDebounceSeconds, 1, MaxDebounceSeconds));
+        lock (_scheduleLock)
+        {
+            // The rebuild about to run will see this change: do not push it back.
+            if (_immediate)
+            {
+                return;
+            }
+
+            _pendingSince ??= _time.GetTimestamp();
+            var remaining = (delay * MaxDelayFactor) - _time.GetElapsedTime(_pendingSince.Value);
+            var due = TimeSpan.FromTicks(Math.Clamp(remaining.Ticks, 0, delay.Ticks));
+            _rebuildTimer.Change(due, Timeout.InfiniteTimeSpan);
+        }
     }
 
     // A rule change must not wait for the debounce delay.
-    public void RebuildSoon() => _debounceTimer.Change(TimeSpan.Zero, Timeout.InfiniteTimeSpan);
+    public void RebuildSoon()
+    {
+        lock (_scheduleLock)
+        {
+            _immediate = true;
+            _rebuildTimer.Change(TimeSpan.Zero, Timeout.InfiniteTimeSpan);
+        }
+    }
 
-    public void Dispose() => _debounceTimer.Dispose();
+    public void Dispose() => _rebuildTimer.Dispose();
 
     // A dimension of 0 or a null range means unknown (not probed yet): the version stays allowed.
     internal static bool IsBlocked(VideoFacts video, IReadOnlyList<Target> targets)
@@ -400,8 +449,15 @@ public sealed class RestrictionIndex : IDisposable
         return (folders, itemLibraries);
     }
 
-    private void SafeRebuild()
+    private void OnRebuildDue()
     {
+        // Cleared before building: what changes during the build needs another one.
+        lock (_scheduleLock)
+        {
+            _pendingSince = null;
+            _immediate = false;
+        }
+
         try
         {
             Rebuild();

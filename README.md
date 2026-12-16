@@ -156,7 +156,7 @@ Settings are stored in the plugin XML file
 | `Zones` | none | Custom zones: `Name` and `Subnets` (CIDR blocks or addresses) |
 | `Rules` | no 4K when `Remote` | See below |
 | `HideEmptyParents` | `true` | Hide seasons, series and collections with no visible child |
-| `RebuildDebounceSeconds` | `30` | Delay before rebuilding the index after a library change |
+| `RebuildDebounceSeconds` | `30` | Quiet time after a library change before the index is rebuilt (1 to 3600). Continuous changes, as during a scan, delay it at most four times as long |
 
 | Rule field | Meaning |
 |---|---|

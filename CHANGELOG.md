@@ -10,6 +10,9 @@ All notable changes to this project are documented in this file, following
 - A blocked version could be downloaded by adding a trailing slash to the `/Download` or `/File` URL.
 - Browsing a library, folder or collection without a recursive query listed hidden items.
 - Repeating the `parentId` or `mediaSourceId` URL parameter got past the access guard.
+- Requests arriving together before the first index build each built the index again.
+- Items added during a long scan stayed visible until the library stopped changing.
+- A library change could delay the rebuild that applies newly saved rules.
 
 ## [0.1.0.0] - 2026-12-16
 
