@@ -142,6 +142,10 @@ place and which zone you are connected from, and previews what a given user cann
 to the saved rules. Changes apply without a restart. The page is in English or French, following the display
 language of the user; diagnostic messages from the server stay in English.
 
+<img src="images/config-page.png" alt="The configuration page: a custom zone and three folded rules" width="600">
+
+[Same page with a rule unfolded](images/config-page-rule.png)
+
 Settings are stored in the plugin XML file
 (`plugins/configurations/Jellyfin.Plugin.Doorman.xml`), or set through
 `POST /Plugins/3f6c1d2a-8b4e-4c7a-9e51-6d2b7a9c4e10/Configuration`.
