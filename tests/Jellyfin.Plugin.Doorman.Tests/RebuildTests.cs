@@ -73,6 +73,26 @@ public sealed class RebuildTests : IDisposable
         Assert.Equal(1, _builds);
     }
 
+    // The decorators recognize an exclusion list by reference.
+    [Fact]
+    public void ConcurrentRequestsOfAProfileShareOneSnapshot()
+    {
+        using var index = new Library().Index();
+        var snapshots = new IndexSnapshot[8];
+        using var start = new Barrier(snapshots.Length);
+        var threads = Enumerable.Range(0, snapshots.Length)
+            .Select(i => new Thread(() =>
+            {
+                start.SignalAndWait();
+                snapshots[i] = index.SnapshotFor(NetworkZone.Remote, Guid.NewGuid(), UnknownUser.AllRules);
+            }))
+            .ToList();
+        threads.ForEach(t => t.Start());
+        threads.ForEach(t => t.Join());
+
+        Assert.All(snapshots, s => Assert.Same(snapshots[0], s));
+    }
+
     [Fact]
     public void ZoneWithoutRuleDoesNotWaitForTheIndex()
     {

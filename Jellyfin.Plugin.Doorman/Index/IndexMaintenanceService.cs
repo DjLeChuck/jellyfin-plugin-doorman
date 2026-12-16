@@ -111,7 +111,7 @@ public sealed class IndexMaintenanceService : IHostedService, IDisposable
 
     // A restriction plugin that silently falls back to "everything open" is the worst failure:
     // every hook that is not in place is reported here and logged.
-    private void VerifyDecorations()
+    internal void VerifyDecorations()
     {
         Check("IItemRepository (DI)", _serviceProvider.GetService<IItemRepository>() is ItemRepositoryInterceptor);
         Check("IItemQueryHelpers (DI)", _serviceProvider.GetService<IItemQueryHelpers>() is ItemQueryHelpersInterceptor);
