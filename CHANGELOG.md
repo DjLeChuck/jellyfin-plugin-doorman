@@ -5,6 +5,12 @@ All notable changes to this project are documented in this file, following
 
 ## [Unreleased]
 
+### Changed
+
+- On the configuration page, errors and warnings are named in words instead of by their color alone, checkbox
+  groups and messages that change are announced by screen readers, and the preview lists the saved zones only.
+- The preview API answers 400 to an unknown zone or a missing user, instead of a report with nothing hidden.
+
 ### Fixed
 
 - On the configuration page, a server error while loading or saving left the spinner turning or said nothing, and
@@ -47,3 +53,8 @@ First release, for Jellyfin 12.4.
 - Rules per zone and user, on resolution, video range (HDR, Dolby Vision), libraries and tags.
 - Fallback to an allowed version when the one being watched is blocked.
 - Configuration page in English and French, with a preview of what a user cannot see.
+
+[Unreleased]: https://github.com/DjLeChuck/jellyfin-plugin-doorman/compare/v0.1.2.0...HEAD
+[0.1.2.0]: https://github.com/DjLeChuck/jellyfin-plugin-doorman/compare/v0.1.1.0...v0.1.2.0
+[0.1.1.0]: https://github.com/DjLeChuck/jellyfin-plugin-doorman/compare/v0.1.0.0...v0.1.1.0
+[0.1.0.0]: https://github.com/DjLeChuck/jellyfin-plugin-doorman/releases/tag/v0.1.0.0

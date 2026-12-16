@@ -16,7 +16,8 @@ const searchThreshold = 8;
 const strings = {
     en: {
         intro: 'Restrict what clients see and play, depending on where they connect from and who they are. Rules only restrict: they add up.',
-        status: 'Status', general: 'General',
+        status: 'Status', general: 'General', colon: ': ',
+        warning: 'Warning', error: 'Error', previewReady: 'Preview ready.', matches: 'Matching titles: {0}',
         enabledAll: 'Apply the restrictions',
         emptyParents: 'Also hide seasons, series and collections with nothing left to show',
         zones: 'Zones',
@@ -69,12 +70,13 @@ const strings = {
         hiddenLibraries: 'Hidden libraries', nothingHidden: 'Nothing is hidden.',
         more: '{0} more: use the search to find them.', noMatch: 'No match.',
         healthy: 'All hooks are in place.', unhealthy: 'NOT fully active, clients may see restricted media',
-        problems: 'Configuration problems', indexError: 'The index could not be built. Zones with rules are refused, or keep the previous restrictions', yourZone: 'You are connected from this zone:',
+        problems: 'Configuration problems', indexError: 'The index could not be built. Zones with rules are refused, or keep the previous restrictions', yourZone: 'You are connected from this zone',
         undeclaredProxy: 'Jellyfin does not know the proxy {0}: the clients behind it are placed in a zone from its address, not from theirs. If it is your reverse proxy, add it to the known proxies (Dashboard, Networking) and restart Jellyfin.'
     },
     fr: {
         intro: 'Limite ce que les clients voient et lisent, selon l\u2019endroit d\u2019o\u00f9 ils se connectent et leur utilisateur. Les r\u00e8gles ne font que restreindre : elles s\u2019additionnent.',
-        status: '\u00c9tat', general: 'G\u00e9n\u00e9ral',
+        status: '\u00c9tat', general: 'G\u00e9n\u00e9ral', colon: '\u00a0: ',
+        warning: 'Attention', error: 'Erreur', previewReady: 'Aper\u00e7u pr\u00eat.', matches: 'Titres trouv\u00e9s\u00a0: {0}',
         enabledAll: 'Appliquer les restrictions',
         emptyParents: 'Masquer aussi les saisons, s\u00e9ries et collections qui n\u2019ont plus rien \u00e0 montrer',
         zones: 'Zones',
@@ -127,7 +129,7 @@ const strings = {
         hiddenLibraries: 'Biblioth\u00e8ques masqu\u00e9es', nothingHidden: 'Rien n\u2019est masqu\u00e9.',
         more: '{0} de plus : la recherche permet de les retrouver.', noMatch: 'Aucun r\u00e9sultat.',
         healthy: 'Tous les points d\u2019accroche sont en place.', unhealthy: 'PAS enti\u00e8rement actif, des clients peuvent voir des m\u00e9dias restreints',
-        problems: 'Probl\u00e8mes de configuration', indexError: 'L\u2019index n\u2019a pas pu \u00eatre construit. Les zones vis\u00e9es par une r\u00e8gle sont refus\u00e9es, ou gardent les restrictions pr\u00e9c\u00e9dentes', yourZone: 'Vous \u00eates connect\u00e9 depuis cette zone :',
+        problems: 'Probl\u00e8mes de configuration', indexError: 'L\u2019index n\u2019a pas pu \u00eatre construit. Les zones vis\u00e9es par une r\u00e8gle sont refus\u00e9es, ou gardent les restrictions pr\u00e9c\u00e9dentes', yourZone: 'Vous \u00eates connect\u00e9 depuis cette zone',
         undeclaredProxy: 'Jellyfin ne conna\u00eet pas le proxy {0} : les clients qui passent par lui sont class\u00e9s d\u2019apr\u00e8s son adresse et non la leur. Si c\u2019est votre reverse proxy, ajoutez-le aux proxys connus (Tableau de bord, R\u00e9seau) et red\u00e9marrez Jellyfin.'
     }
 };
@@ -163,19 +165,26 @@ const withUnknown = (options, selected) => {
 const checkboxes = (group, options, selected) =>
     withUnknown(options, selected).map((o) => checkbox(group, o.value, o.label, selected.includes(o.value))).join('');
 
+const fieldset = (title, content) => `
+    <fieldset style="border: 0; margin: 0; padding: 0; min-width: 0">
+        <legend style="padding: 0; margin: 1em 0; font-weight: bold">${escapeHtml(title)}</legend>
+        ${content}
+    </fieldset>`;
+
 // A folded list with a search box, so that dozens of users or libraries stay manageable.
 const picker = (group, title, emptyText, options, selected) => `
     <details class="dm-picker" data-title="${escapeHtml(title)}" data-empty="${escapeHtml(emptyText)}" style="margin-bottom: 1.5em">
         <summary style="cursor: pointer; padding: .5em 0"></summary>
         ${withUnknown(options, selected).length > searchThreshold
         ? `<div class="inputContainer"><input is="emby-input" type="text" class="dm-search" label="${escapeHtml(t('search'))}"></div>` : ''}
-        <div style="max-height: 20em; overflow-y: auto">${checkboxes(group, options, selected)}</div>
+        <div class="dm-options" role="group" style="max-height: 20em; overflow-y: auto">${checkboxes(group, options, selected)}</div>
     </details>`;
 
 const updateSummary = (details) => {
     const names = Array.from(details.querySelectorAll('[data-group]:checked'), (c) => c.dataset.label);
     const shown = names.length > 5 ? `${names.slice(0, 5).join(', ')} (+${names.length - 5})` : names.join(', ');
-    details.querySelector('summary').textContent = `${details.dataset.title} : ${shown || details.dataset.empty}`;
+    details.querySelector('summary').textContent = `${details.dataset.title}${t('colon')}${shown || details.dataset.empty}`;
+    details.querySelector('.dm-options').setAttribute('aria-label', details.dataset.title);
 };
 
 // Metadata providers bring thousands of tags: only the selection and the first matches are built.
@@ -194,7 +203,7 @@ const tagPicker = (tags, selected) => `
         <p style="opacity: .7">${escapeHtml(t('tagsHelp'))}</p>
         ${tags.length > searchThreshold
         ? `<div class="inputContainer"><input is="emby-input" type="text" class="dm-search dm-tagSearch" label="${escapeHtml(t('search'))}"></div>` : ''}
-        <div class="dm-tagOptions" style="max-height: 20em; overflow-y: auto">${tagOptions(tags, selected, '')}</div>
+        <div class="dm-tagOptions dm-options" role="group" style="max-height: 20em; overflow-y: auto">${tagOptions(tags, selected, '')}</div>
     </details>`;
 
 const hasSize = (rule) => rule.MinWidth > 0 || rule.MinHeight > 0;
@@ -223,7 +232,18 @@ const list = (title, items) => items.length
     ? `<p><b>${escapeHtml(title)}</b></p><ul>${items.map((i) => `<li>${escapeHtml(i)}</li>`).join('')}</ul>`
     : '';
 
-const failure = (key) => `<p style="color: #f44336">${escapeHtml(t(key))}</p>`;
+// The kind is written out and the text keeps the color of the theme: the colored edge is only a reminder.
+const notice = (kind, text) => `<p style="border-left: .25em solid ${kind === 'error' ? '#f44336' : '#f0a020'}; padding-left: .7em">`
+    + `<b>${escapeHtml(t(kind) + t('colon'))}</b>${escapeHtml(text)}</p>`;
+const failure = (key) => notice('error', t(key));
+
+// A live region is read again each time it is written: only write what changed.
+const show = (element, html) => {
+    if (element.shown !== html) {
+        element.shown = html;
+        element.innerHTML = html;
+    }
+};
 
 const box = 'border: 1px solid rgba(128, 128, 128, .35); border-radius: .4em';
 
@@ -268,7 +288,7 @@ const report = (preview) => {
         tile(preview.VersionsRemovedFromVisible, t('removedVersions'))
     ].join('');
     const libraries = preview.HiddenLibraries.length
-        ? `<p><b>${escapeHtml(t('hiddenLibraries'))}</b> : ${escapeHtml(preview.HiddenLibraries.join(', '))}</p>` : '';
+        ? `<p><b>${escapeHtml(t('hiddenLibraries'))}</b>${escapeHtml(t('colon') + preview.HiddenLibraries.join(', '))}</p>` : '';
     const titles = preview.HiddenMovies + preview.HiddenSeries;
 
     return `<div style="display: flex; flex-wrap: wrap; gap: .8em; margin-top: 1em">${tiles}</div>${libraries}`
@@ -288,6 +308,10 @@ export default function (view) {
     let libraries = [];
     let users = [];
     let tags = [];
+    let savedZones = [];
+    const keepSavedZones = (zones) => {
+        savedZones = [...new Set(builtInZones.concat(zones.map((z) => z.Name).filter(Boolean)))];
+    };
 
     const find = (selector) => view.querySelector(selector);
 
@@ -306,7 +330,7 @@ export default function (view) {
             <div class="paperList" style="padding: 1em; margin-bottom: 1em" data-zone="${i}">
                 ${input('dm-zoneName', t('name'), zone.Name)}
                 ${input('dm-zoneSubnets', t('subnets'), zone.Subnets.join(', '))}
-                <div class="dm-zoneIssues"></div>
+                <div class="dm-zoneIssues" aria-live="polite"></div>
                 <button is="emby-button" type="button" class="raised dm-removeZone"><span>${escapeHtml(t('removeZone'))}</span></button>
             </div>`).join('');
     };
@@ -377,7 +401,7 @@ export default function (view) {
             warnings.push(t('noTagLimit'));
         }
 
-        element.querySelector('.dm-warning').innerHTML = warnings.map((w) => `<p style="color: #f0a020">${escapeHtml(w)}</p>`).join('');
+        show(element.querySelector('.dm-warning'), warnings.map((w) => notice('warning', w)).join(''));
         summarize(element, warnings.length > 0);
     };
 
@@ -430,8 +454,7 @@ export default function (view) {
                     <span>${escapeHtml(t('enabled'))}</span>
                 </label>
                 ${input('dm-ruleName', t('name'), rule.Name)}
-                <p><b>${escapeHtml(t('from'))}</b></p>
-                ${checkboxes('zone', zoneOptions, rule.Zones)}
+                ${fieldset(t('from'), checkboxes('zone', zoneOptions, rule.Zones))}
                 <p><b>${escapeHtml(t('who'))}</b></p>
                 <div class="selectContainer">
                     <select is="emby-select" class="dm-userMode" label="${escapeHtml(t('appliesTo'))}">
@@ -458,8 +481,7 @@ export default function (view) {
                         ${input('dm-minWidth', t('width'), rule.MinWidth, 'number')}
                         ${input('dm-minHeight', t('height'), rule.MinHeight, 'number')}
                     </div>
-                    <p><b>${escapeHtml(t('ranges'))}</b></p>
-                    ${checkboxes('range', ranges.map((r) => ({ value: r, label: t(`range_${r}`) })), rule.VideoRanges)}
+                    ${fieldset(t('ranges'), checkboxes('range', ranges.map((r) => ({ value: r, label: t(`range_${r}`) })), rule.VideoRanges))}
                     <p style="opacity: .7">${escapeHtml(t('rangesHelp'))}</p>
                 </div>
                 <div class="dm-limitOption">
@@ -476,7 +498,7 @@ export default function (view) {
                     </label>
                 </div>
                 <div class="dm-tags">${tagPicker(tags, rule.Tags)}</div>
-                <div class="dm-warning"></div>
+                <div class="dm-warning" aria-live="polite"></div>
                 <button is="emby-button" type="button" class="raised dm-removeRule"><span>${escapeHtml(t('removeRule'))}</span></button>
             </details>`).join('');
         view.querySelectorAll('[data-rule]').forEach(refreshRule);
@@ -563,15 +585,15 @@ export default function (view) {
         } catch (error) {
             console.error(error);
             if (request === zoneCheck) {
-                view.querySelectorAll('.dm-zoneIssues').forEach((element) => { element.innerHTML = ''; });
-                find('.dm-zonesError').innerHTML = failure('zonesFailed');
+                view.querySelectorAll('.dm-zoneIssues').forEach((element) => show(element, ''));
+                show(find('.dm-zonesError'), failure('zonesFailed'));
             }
 
             return null;
         }
 
         if (request === zoneCheck) {
-            find('.dm-zonesError').innerHTML = '';
+            show(find('.dm-zonesError'), '');
             view.querySelectorAll('[data-zone]').forEach((element) => {
                 const index = Number(element.dataset.zone);
                 const zone = configuration.Zones[index];
@@ -581,9 +603,8 @@ export default function (view) {
                     warnings.push(t('zoneUnused'));
                 }
 
-                element.querySelector('.dm-zoneIssues').innerHTML =
-                    errors.map((e) => `<p style="color: #f44336">${escapeHtml(e)}</p>`).join('')
-                    + warnings.map((w) => `<p style="color: #f0a020">${escapeHtml(w)}</p>`).join('');
+                show(element.querySelector('.dm-zoneIssues'),
+                    errors.map((e) => notice('error', e)).join('') + warnings.map((w) => notice('warning', w)).join(''));
             });
         }
 
@@ -592,7 +613,7 @@ export default function (view) {
 
     const renderPreviewZones = () => {
         const selected = find('.dm-previewZone').value || 'Remote';
-        find('.dm-previewZone').innerHTML = zoneNames()
+        find('.dm-previewZone').innerHTML = savedZones
             .map((z) => `<option value="${escapeHtml(z)}" ${z === selected ? 'selected' : ''}>${escapeHtml(z)}</option>`).join('');
     };
 
@@ -611,19 +632,17 @@ export default function (view) {
             status = await ApiClient.getJSON(ApiClient.getUrl('Doorman/Status'));
         } catch (error) {
             console.error(error);
-            find('.dm-status').innerHTML = failure('statusFailed');
+            show(find('.dm-status'), failure('statusFailed'));
             return;
         }
 
-        const proxy = status.UndeclaredProxy
-            ? `<p style="color: #f0a020">${escapeHtml(t('undeclaredProxy', status.UndeclaredProxy))}</p>`
-            : '';
-        find('.dm-status').innerHTML = proxy + (status.Healthy
+        const proxy = status.UndeclaredProxy ? notice('warning', t('undeclaredProxy', status.UndeclaredProxy)) : '';
+        show(find('.dm-status'), proxy + (status.Healthy
             ? `<p>${escapeHtml(t('healthy'))}</p>`
             : list(t('unhealthy'), status.HookProblems))
             + list(t('indexError'), status.IndexError ? [status.IndexError] : [])
             + list(t('problems'), status.ConfigurationProblems)
-            + (status.Zone ? `<p>${escapeHtml(t('yourZone'))} <b>${escapeHtml(status.Zone)}</b></p>` : '');
+            + (status.Zone ? `<p>${escapeHtml(t('yourZone') + t('colon'))}<b>${escapeHtml(status.Zone)}</b></p>` : ''));
     };
 
     // Without a configuration there is nothing to edit: an empty form must not be offered for saving.
@@ -642,6 +661,7 @@ export default function (view) {
                 ApiClient.getJSON(ApiClient.getUrl('Doorman/Tags'))
             ]);
             configuration = config;
+            keepSavedZones(config.Zones);
             openRules = new WeakSet(config.Rules.length === 1 ? config.Rules : []);
             ruleNames = new WeakMap();
             modes = new WeakMap();
@@ -669,7 +689,7 @@ export default function (view) {
             console.error(error);
             configuration = undefined;
             showEditor(false);
-            find('.dm-status').innerHTML = '';
+            show(find('.dm-status'), '');
             find('.dm-loadError').innerHTML = failure('loadFailed');
         } finally {
             Dashboard.hideLoadingMsg();
@@ -713,7 +733,6 @@ export default function (view) {
     find('.dm-zones').addEventListener('change', () => {
         collect();
         renderRules();
-        renderPreviewZones();
         checkZones();
     });
 
@@ -777,6 +796,7 @@ export default function (view) {
 
             const result = await ApiClient.updatePluginConfiguration(pluginId, checked);
             Dashboard.processPluginConfigurationUpdateResult(result);
+            keepSavedZones(checked.Zones);
         } catch (error) {
             console.error(error);
             Dashboard.alert(t('saveFailed'));
@@ -795,6 +815,8 @@ export default function (view) {
     let latest = 0;
     let pause;
 
+    const announce = (text) => { find('.dm-previewStatus').textContent = text; };
+
     const showPosters = (container) => container.querySelectorAll('img')
         .forEach((img) => img.addEventListener('error', () => img.remove()));
 
@@ -807,16 +829,19 @@ export default function (view) {
         clearTimeout(pause);
         previewed = { zone: find('.dm-previewZone').value, userId: find('.dm-previewUser').value };
         output.textContent = t('computing');
+        announce(t('computing'));
         try {
             const preview = await fetchPreview();
             if (request === latest) {
                 output.innerHTML = report(preview);
                 showPosters(output);
+                announce(t('previewReady'));
             }
         } catch (error) {
             console.error(error);
             if (request === latest) {
                 output.innerHTML = failure('previewFailed');
+                announce(t('previewFailed'));
             }
         }
     });
@@ -831,17 +856,22 @@ export default function (view) {
         pause = setTimeout(async () => {
             const request = ++latest;
             let html;
+            let outcome;
             try {
-                html = shelves(await fetchPreview(term));
+                const preview = await fetchPreview(term);
+                html = shelves(preview);
+                outcome = t('matches', preview.MatchingMovies + preview.MatchingSeries);
             } catch (error) {
                 console.error(error);
                 html = failure('searchFailed');
+                outcome = t('searchFailed');
             }
 
             const container = find('.dm-shelves');
             if (request === latest && container) {
                 container.innerHTML = html;
                 showPosters(container);
+                announce(outcome);
             }
         }, 300);
     });

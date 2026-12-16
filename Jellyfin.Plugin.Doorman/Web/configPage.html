@@ -13,7 +13,7 @@
             <p data-i18n="intro"></p>
 
             <h3 data-i18n="status"></h3>
-            <div class="dm-status"></div>
+            <div class="dm-status" aria-live="polite"></div>
             <div class="dm-loadError" role="alert"></div>
 
             <form class="dm-form">
@@ -52,6 +52,8 @@
                     <select is="emby-select" class="dm-previewUser" data-i18n-label="user" label="User"></select>
                 </div>
                 <button is="emby-button" type="button" class="raised dm-preview"><span data-i18n="preview"></span></button>
+                <div class="dm-previewStatus" role="status"
+                     style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)"></div>
                 <div class="dm-previewResult"></div>
             </div>
         </div>
