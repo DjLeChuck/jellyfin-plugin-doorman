@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-root=$(git rev-parse --show-toplevel)
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 srv=$root/.dev/server
 plugin=$root/Jellyfin.Plugin.Doorman/bin/Release/net10.0/Jellyfin.Plugin.Doorman.dll
 if [[ ! -f "$plugin" ]]; then
@@ -9,7 +9,7 @@ if [[ ! -f "$plugin" ]]; then
     exit 1
 fi
 
-dest=$srv/data/plugins/Doorman_0.1.2.0
+dest=$srv/data/plugins/Doorman_$(yq -r .version "$root/Jellyfin.Plugin.Doorman/build.yaml")
 mkdir -p "$srv/data/plugins" "$srv/config" "$srv/cache" "$srv/log"
 # Drop any previous version folder: Jellyfin would load both.
 find "$srv/data/plugins" -maxdepth 1 -name 'Doorman_*' -exec rm -rf {} +

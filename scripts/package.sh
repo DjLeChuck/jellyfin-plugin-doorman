@@ -23,6 +23,10 @@ done
 for key in version guid name targetAbi; do
     check "$key in meta.json" "$(jq -r ".$key" "$project/meta.json")" "$(field "$key")"
 done
+# The guid is also written in the code and in the configuration page: a plugin that disagrees with them cannot be
+# configured.
+check "The guid in Plugin.cs" "$(sed -n 's/.*Guid\.Parse("\([^"]*\)").*/\1/p' "$project/Plugin.cs")" "$(field guid)"
+check "pluginId in configPage.js" "$(sed -n "s/^const pluginId = '\([^']*\)';$/\1/p" "$project/Web/configPage.js")" "$(field guid)"
 "$root/scripts/changelog.sh" "$version" > /dev/null
 
 dotnet build "$project" -c Release >&2

@@ -98,7 +98,7 @@ checks that every hook is in place and logs either `Doorman: all hooks in place`
 
 ## Build
 
-With Nix (provides the .NET 10 SDK, Jellyfin, ffmpeg, jq, curl, sqlite, python):
+With Nix (provides the .NET 10 SDK, Jellyfin, ffmpeg, jq, yq, curl, sqlite, python):
 
 ```sh
 nix develop        # or use direnv: the repo ships a .envrc
@@ -229,10 +229,11 @@ Example, with a Tailscale zone:
 
 ### Local end-to-end environment
 
-The scripts in `tests/` are plain bash (they need `curl`, `jq`, `ffmpeg` and `sqlite3`) and run a
+The scripts in `tests/` are plain bash (they need `curl`, `jq`, [`yq`](https://github.com/mikefarah/yq), `python3`,
+`ffmpeg` and `sqlite3`) and run a
 real Jellyfin from the dev shell, with state under `.dev/` (git-ignored).
 
-1. `tests/local/make-media.sh <dir>`: generates a tiny synthetic library with ffmpeg (4K only,
+1. `tests/local/make-media.sh .dev/media`: generates a tiny synthetic library with ffmpeg (4K only,
    1080p + 4K, 1080p only, 3840x1600, HDR10, HLG, Dolby Vision, series, tagged titles, and a private library).
 2. `dotnet build -c Release`.
 3. `tests/local/start-server.sh`: copies the plugin and starts Jellyfin.
@@ -284,7 +285,8 @@ dotnet test
 ## Release
 
 1. Set the new version in `build.yaml`, `meta.json` and the csproj, and date its section in
-   [`CHANGELOG.md`](CHANGELOG.md): the release notes and the repository manifest are read from it.
+   [`CHANGELOG.md`](CHANGELOG.md): the release notes and the repository manifest are read from it. Add its
+   comparison link at the bottom of the file.
    `scripts/package.sh` checks that the versions agree and that the section exists.
 2. Merge into `main`, then push the tag `v<version>`.
 
@@ -296,11 +298,11 @@ on `main`. Pull `main` afterwards.
 
 ```
 Jellyfin.Plugin.Doorman/   the plugin
-images/                    logo, and the 16:9 banner installed as logo.png
   Api/  Configuration/  Diagnostics/  Filters/  Index/  Infrastructure/  Interception/  Policy/  Web/  Zones/
-scripts/                          release archive and repository manifest
-tests/                            unit tests, e2e and local environment scripts
-flake.nix                         dev shell
+images/                    logo, and the 16:9 banner installed as logo.png
+scripts/                   release archive and repository manifest
+tests/                     unit tests, e2e and local environment scripts
+flake.nix                  dev shell
 ```
 
 ## AI-assisted development

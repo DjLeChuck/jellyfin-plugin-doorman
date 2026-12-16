@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-root=$(git rev-parse --show-toplevel)
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 db=$root/.dev/server/data/data/jellyfin.db
 n4k=${1:-}
 nhd=${2:-}

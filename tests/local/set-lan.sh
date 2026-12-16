@@ -18,11 +18,11 @@ case "${1:-}" in
         ;;
 esac
 
-token=$(curl -s -X POST -H 'Content-Type: application/json' -H "Authorization: $client" \
+token=$(curl -sSf -X POST -H 'Content-Type: application/json' -H "Authorization: $client" \
     -d "$(printf '{"Username":"%s","Pw":"%s"}' "$user" "$pass")" "$base/Users/AuthenticateByName" | jq -r .AccessToken)
 h="Authorization: $client, Token=\"$token\""
 
-curl -s -H "$h" "$base/System/Configuration/network" |
+curl -sSf -H "$h" "$base/System/Configuration/network" |
     jq --argjson s "$subnets" '.LocalNetworkSubnets = $s' |
-    curl -s -o /dev/null -w 'HTTP %{http_code}\n' -X POST -H "$h" -H 'Content-Type: application/json' \
+    curl -sSf -o /dev/null -w 'HTTP %{http_code}\n' -X POST -H "$h" -H 'Content-Type: application/json' \
         -d @- "$base/System/Configuration/network"
