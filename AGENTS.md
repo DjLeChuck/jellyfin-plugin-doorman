@@ -24,9 +24,10 @@ dotnet test                 # xUnit against the real Jellyfin packages
 scripts/package.sh          # dist/doorman_<version>.zip, after checking the versions agree
 ```
 
-There is no `make` target. `TreatWarningsAsErrors`, `AnalysisMode=Recommended` and StyleCop (`.editorconfig`)
-are on: a warning fails the build, so fix it rather than suppressing it (the few `#pragma warning disable` in the
-code are deliberate and narrow). The build and the tests must pass after any change.
+There is no `make` target. `TreatWarningsAsErrors`, `AnalysisMode=Recommended`, every security and performance
+rule, and StyleCop (`.editorconfig`) are on for both projects (`Directory.Build.props`): a warning fails the
+build, so fix it rather than suppressing it (the few suppressions in the code are deliberate and narrow). The
+build and the tests must pass after any change.
 
 End-to-end runs use `tests/local/*.sh` and `tests/e2e.sh` against a real Jellyfin (see README). State
 lives in `.dev/` (git-ignored). Stop only the processes you started.
@@ -118,6 +119,23 @@ tests/
 - **Self-diagnostic** (`IndexMaintenanceService.VerifyDecorations`, 15 s after start) must keep covering every hook:
   add a check whenever you add a decorator, and keep `VerifyAbi` in `PluginServiceRegistrator` in sync with the
   intercepted method names.
+
+## Definition of done
+
+Assume an attacker who is either a remote user with a valid account or an anonymous client, and who controls the
+URL, the query string, the headers and the body. A change is done when its report answers these, saying what was
+not verified:
+
+1. **Other paths.** Which other endpoints, queries or in-memory reads return the same data? Cover them or list them
+   as known limitations.
+2. **Hostile input.** What happens without a user or token, with an unavailable index, and with an invalid or
+   unexpected value (trailing slash, other casing, repeated parameter, value in the body and in the URL)?
+3. **Cost.** How many SQL queries does it add per request, and how do they and the memory grow with the number of
+   videos or hidden items? No query inside a loop on a request path.
+4. **Tests.** Which test fails if the protection is removed? Check that it does. A new restriction also gets its
+   rows in `tests/e2e.sh`, with the expected value on the LAN and when remote.
+
+Review the diff for security and cost before committing.
 
 ## Conventions
 
