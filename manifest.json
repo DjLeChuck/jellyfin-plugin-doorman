@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/DjLeChuck/jellyfin-plugin-doorman/main/images/banner.png",
     "versions": [
       {
+        "version": "0.1.1.0",
+        "changelog": "### Fixed\n\n- A blocked version could be downloaded by adding a trailing slash to the `/Download` or `/File` URL.\n- Browsing a library, folder or collection without a recursive query listed hidden items.\n- Repeating the `parentId` or `mediaSourceId` URL parameter got past the access guard.\n- Requests arriving together before the first index build each built the index again.\n- Items added during a long scan stayed visible until the library stopped changing.\n- A library change could delay the rebuild that applies newly saved rules.\n- When the index could not be built, administrators were locked out too: one signed in from the LAN now gets\n  through, the failure shows on the configuration page, and the build is not retried on every request.\n- A configuration posted with `null` lists no longer breaks the index.\n- `PlaybackInfo` answered 404 when a blocked version was named in the URL instead of falling back.\n- The self-diagnostic now covers the request filters, and reports a check that could not run.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/DjLeChuck/jellyfin-plugin-doorman/releases/download/v0.1.1.0/doorman_0.1.1.0.zip",
+        "checksum": "0024fa6bf1c70a93d03bb6ba846603e2",
+        "timestamp": "2026-12-16T16:57:22Z"
+      },
+      {
         "version": "0.1.0.0",
         "changelog": "First release, for Jellyfin 12.4.\n\n### Added\n\n- Network zones: LAN, Remote and custom subnets.\n- Rules per zone and user, on resolution, video range (HDR, Dolby Vision), libraries and tags.\n- Fallback to an allowed version when the one being watched is blocked.\n- Configuration page in English and French, with a preview of what a user cannot see.",
         "targetAbi": "12.4.0.0",
