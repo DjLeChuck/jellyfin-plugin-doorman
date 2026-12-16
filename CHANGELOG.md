@@ -18,6 +18,8 @@ All notable changes to this project are documented in this file, following
 - A collection holding only hidden collections could stay visible.
 - A library scan was followed by a second, identical index rebuild.
 - The status no longer says the plugin is not fully active on a database other than SQLite.
+- On the configuration page, a field changed while saving stayed on screen without being saved: the form is now blocked
+  meanwhile. A preview made before saving is cleared.
 - On the configuration page, a server error while loading or saving left the spinner turning or said nothing, and
   overlapping zone checks could show an outdated result.
 

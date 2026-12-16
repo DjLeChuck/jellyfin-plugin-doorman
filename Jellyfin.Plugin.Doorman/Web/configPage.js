@@ -612,7 +612,8 @@ export default function (view) {
     };
 
     const renderPreviewZones = () => {
-        const selected = find('.dm-previewZone').value || 'Remote';
+        const current = find('.dm-previewZone').value;
+        const selected = savedZones.includes(current) ? current : 'Remote';
         find('.dm-previewZone').innerHTML = savedZones
             .map((z) => `<option value="${escapeHtml(z)}" ${z === selected ? 'selected' : ''}>${escapeHtml(z)}</option>`).join('');
     };
@@ -779,8 +780,10 @@ export default function (view) {
 
         collect();
         const hides = wouldHide();
-        // The fields stay editable while waiting: what is saved must be what has been checked.
+        // What is saved must be what has been checked.
         const checked = JSON.parse(JSON.stringify(configuration));
+        // A change made while waiting would be neither saved nor kept by the redraw that follows.
+        find('.dm-form').inert = true;
         Dashboard.showLoadingMsg();
         try {
             const invalid = await checkZones(checked.Zones);
@@ -797,11 +800,18 @@ export default function (view) {
             const result = await ApiClient.updatePluginConfiguration(pluginId, checked);
             Dashboard.processPluginConfigurationUpdateResult(result);
             keepSavedZones(checked.Zones);
+            // The report on screen follows the previous rules, and may be about a zone that is gone.
+            latest++;
+            clearTimeout(pause);
+            previewed = undefined;
+            find('.dm-previewResult').innerHTML = '';
+            announce('');
         } catch (error) {
             console.error(error);
             Dashboard.alert(t('saveFailed'));
             return;
         } finally {
+            find('.dm-form').inert = false;
             Dashboard.hideLoadingMsg();
         }
 
@@ -815,7 +825,7 @@ export default function (view) {
     let latest = 0;
     let pause;
 
-    const announce = (text) => { find('.dm-previewStatus').textContent = text; };
+    const announce = (text) => show(find('.dm-previewStatus'), escapeHtml(text));
 
     const showPosters = (container) => container.querySelectorAll('img')
         .forEach((img) => img.addEventListener('error', () => img.remove()));
