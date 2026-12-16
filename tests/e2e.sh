@@ -164,6 +164,11 @@ if [[ -n "${HIDDEN_LIB:-}" ]]; then
     row "Genre \"$HIDDEN_GENRE\"" "$(count "/Genres?userId=$uid" "$HIDDEN_GENRE" '.Items[].Name')"
     row "GET /Items/{library}" "$(code "/Items/$HIDDEN_LIB?userId=$uid")"
     row "GET /Items?parentId={library}" "$(code "/Items?userId=$uid&parentId=$HIDDEN_LIB")"
+    # Binding takes the first value of a repeated parameter: it must not give more than a single one.
+    plain=$(code "/Genres?userId=$uid&parentId=$HIDDEN_LIB")
+    repeated=$(code "/Genres?userId=$uid&parentId=$HIDDEN_LIB&parentId=x")
+    [[ "$plain" == "$repeated" ]] || bypasses=$((bypasses + 1))
+    row "Genres of the library, repeated id" "$repeated (single id: $plain)"
     row "GET /Items/{video}" "$(code "/Items/$HIDDEN_ITEM?userId=$uid")"
     row "Stream video" "$(code "/Videos/$HIDDEN_ITEM/stream?static=true")"
     row "Anonymous stream" "$(curl -s -o /dev/null -w '%{http_code}' -r 0-0 "$JF_URL/Videos/$HIDDEN_ITEM/stream?static=true")"

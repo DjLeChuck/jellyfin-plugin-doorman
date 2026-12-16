@@ -60,6 +60,19 @@ public class GuardFilterTests
     }
 
     [Theory]
+    [InlineData("?parentId={0}&parentId=x")]
+    [InlineData("?parentId=x&parentId={0}")]
+    [InlineData("?ParentId={0}&parentid=x")]
+    public void ARepeatedParentIsDenied(string query)
+        => Assert.NotNull(Deny("/Genres", [], string.Format(CultureInfo.InvariantCulture, query, _library.Series4K)));
+
+    [Theory]
+    [InlineData("?mediaSourceId={0}&mediaSourceId=x")]
+    [InlineData("?mediaSourceId=x&MediaSourceId={0}")]
+    public void ARepeatedMediaSourceIsDenied(string query)
+        => Assert.NotNull(Deny($"/Videos/{Mixed}/Trickplay/320/0.jpg", [("itemId", Mixed.ToString())], string.Format(CultureInfo.InvariantCulture, query, Mixed)));
+
+    [Theory]
     [InlineData("/Videos/x/stream", true)]
     [InlineData("/Items/x/Images/Primary", false)]
     public async Task AnonymousRequestsAgainstARuleWithExceptions(string path, bool denied)

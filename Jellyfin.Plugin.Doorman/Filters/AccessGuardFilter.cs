@@ -80,7 +80,9 @@ public class AccessGuardFilter : IAsyncResourceFilter
 
         // Listing the content of a hidden item would still give away what the query does not exclude, such as
         // the genres of a hidden library.
-        if (query.TryGetValue("parentId", out var parentId) && snapshot.IsHidden(parentId.ToString()))
+        // Every value of a repeated parameter is checked: binding takes the first one, and their joined form parses
+        // as no id at all.
+        if (query["parentId"].Any(snapshot.IsHidden))
         {
             return "hidden parent";
         }
@@ -89,8 +91,7 @@ public class AccessGuardFilter : IAsyncResourceFilter
         foreach (var key in _mediaSourceIdKeys)
         {
             var fromRoute = routeValues.TryGetValue(key, out var value) ? value?.ToString() : null;
-            string? fromQuery = query.TryGetValue(key, out var values) ? values.ToString() : null;
-            if (snapshot.IsBlockedVersion(fromRoute) || snapshot.IsBlockedVersion(fromQuery))
+            if (snapshot.IsBlockedVersion(fromRoute) || query[key].Any(snapshot.IsBlockedVersion))
             {
                 return "blocked media source";
             }
