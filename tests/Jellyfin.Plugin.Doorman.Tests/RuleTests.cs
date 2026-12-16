@@ -2,8 +2,9 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Net;
-using System.Xml.Serialization;
 using System.Text.Json;
+using System.Xml;
+using System.Xml.Serialization;
 using Jellyfin.Plugin.Doorman.Configuration;
 using Jellyfin.Plugin.Doorman.Policy;
 using Jellyfin.Plugin.Doorman.Zones;
@@ -13,6 +14,9 @@ namespace Jellyfin.Plugin.Doorman.Tests;
 
 public class RuleTests
 {
+    private static readonly Guid _listed = Guid.NewGuid();
+    private static readonly Guid _other = Guid.NewGuid();
+
     [Fact]
     public void NullArraysFromTheApiAreEmptied()
     {
@@ -28,9 +32,6 @@ public class RuleTests
         Assert.Empty(rule.VideoRanges);
         Assert.Empty(new PluginConfiguration { Rules = null!, Zones = null! }.Rules);
     }
-
-    private static readonly Guid _listed = Guid.NewGuid();
-    private static readonly Guid _other = Guid.NewGuid();
 
     [Theory]
     [InlineData(UserMode.AllExcept, false, true)]
@@ -140,7 +141,8 @@ public class RuleTests
         using var stream = new MemoryStream();
         serializer.Serialize(stream, configuration);
         stream.Position = 0;
-        return (PluginConfiguration)serializer.Deserialize(stream)!;
+        using var reader = XmlReader.Create(stream);
+        return (PluginConfiguration)serializer.Deserialize(reader)!;
     }
 
     private static RestrictionRule Rule(UserMode mode, params Guid[] users)

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using Jellyfin.Plugin.Doorman.Index;
 using Jellyfin.Plugin.Doorman.Infrastructure;
@@ -81,6 +82,7 @@ public class WiringTests
     public void MissingServiceIsReported()
         => Assert.False(new ServiceCollection().TryDecorate<ISample>((_, inner) => inner));
 
+    [SuppressMessage("Performance", "CA1812", Justification = "Instantiated by the container, from its type.")]
     private sealed class Original : ISample
     {
         public string Name => "original";

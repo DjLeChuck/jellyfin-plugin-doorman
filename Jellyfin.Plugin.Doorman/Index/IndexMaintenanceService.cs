@@ -56,7 +56,7 @@ public sealed class IndexMaintenanceService : IHostedService, IDisposable
         return Task.CompletedTask;
     }
 
-    public Task StopAsync(CancellationToken cancellationToken)
+    public async Task StopAsync(CancellationToken cancellationToken)
     {
         _libraryManager.ItemAdded -= OnLibraryChanged;
         _libraryManager.ItemUpdated -= OnLibraryChanged;
@@ -66,8 +66,7 @@ public sealed class IndexMaintenanceService : IHostedService, IDisposable
             plugin.ConfigurationChanged -= OnConfigurationChanged;
         }
 
-        _stopping.Cancel();
-        return Task.CompletedTask;
+        await _stopping.CancelAsync().ConfigureAwait(false);
     }
 
     public void Dispose() => _stopping.Dispose();

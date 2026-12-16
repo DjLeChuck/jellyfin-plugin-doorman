@@ -154,6 +154,6 @@ internal sealed class Library
             OwnerId = owned ? primary!.Id : Guid.Empty,
         };
 
-    private Episode Episode(int width, int height, Guid series, Guid season)
+    private static Episode Episode(int width, int height, Guid series, Guid season)
         => new() { Id = Guid.NewGuid(), Width = width, Height = height, SeriesId = series, SeasonId = season };
 }

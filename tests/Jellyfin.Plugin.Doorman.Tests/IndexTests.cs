@@ -110,13 +110,13 @@ public class IndexTests
     [InlineData(200_000, 0.3)]
     public void ComputeBench(int count, double share4K)
     {
-        var random = new Random(42);
         var series = Enumerable.Range(0, count / 200).Select(_ => Guid.NewGuid()).ToArray();
         var videos = Enumerable.Range(0, count).Select(i =>
         {
-            var uhd = random.NextDouble() < share4K;
+            // Spread deterministically: the 4K share of every ten videos is the requested one.
+            var uhd = i % 10 < share4K * 10;
             var episode = i % 2 == 0;
-            return new VideoFacts(Guid.NewGuid(), null, Guid.Empty, uhd ? 3840 : 1920, uhd ? 2160 : 1080, episode ? Guid.NewGuid() : Guid.Empty, episode ? series[random.Next(series.Length)] : Guid.Empty, episode);
+            return new VideoFacts(Guid.NewGuid(), null, Guid.Empty, uhd ? 3840 : 1920, uhd ? 2160 : 1080, episode ? Guid.NewGuid() : Guid.Empty, episode ? series[(i * 7) % series.Length] : Guid.Empty, episode);
         }).ToList();
 
         var stopwatch = Stopwatch.StartNew();
