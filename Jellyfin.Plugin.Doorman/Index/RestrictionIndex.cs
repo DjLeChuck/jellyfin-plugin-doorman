@@ -44,6 +44,7 @@ public sealed class RestrictionIndex : IDisposable
     private readonly ITimer _rebuildTimer;
     private long? _pendingSince;
     private bool _immediate;
+    private long _changes;
     private volatile IndexData? _data;
     private volatile BuildFailure? _failure;
 
@@ -132,10 +133,25 @@ public sealed class RestrictionIndex : IDisposable
         }
     }
 
+    // The index of the configuration in force, without waiting for the background rebuild of a change just saved.
+    internal IndexData EnsureCurrent()
+    {
+        lock (_buildLock)
+        {
+            return _data is { } data && ReferenceEquals(data.Configuration, _configuration()) ? data : Rebuild();
+        }
+    }
+
     internal IndexData Rebuild()
     {
         lock (_buildLock)
         {
+            long seen;
+            lock (_scheduleLock)
+            {
+                seen = _changes;
+            }
+
             var stopwatch = Stopwatch.StartNew();
             try
             {
@@ -148,6 +164,7 @@ public sealed class RestrictionIndex : IDisposable
                 var data = Build(configuration);
                 _data = data;
                 _failure = null;
+                CancelScheduledRebuild(seen);
                 Log.IndexBuilt(_logger, stopwatch.ElapsedMilliseconds, data.Videos.Count);
                 return data;
             }
@@ -165,6 +182,8 @@ public sealed class RestrictionIndex : IDisposable
         var delay = TimeSpan.FromSeconds(Math.Clamp(_configuration().RebuildDebounceSeconds, 1, MaxDebounceSeconds));
         lock (_scheduleLock)
         {
+            _changes++;
+
             // The rebuild about to run will see this change: do not push it back.
             if (_immediate)
             {
@@ -183,12 +202,28 @@ public sealed class RestrictionIndex : IDisposable
     {
         lock (_scheduleLock)
         {
+            _changes++;
             _immediate = true;
             _rebuildTimer.Change(TimeSpan.Zero, Timeout.InfiniteTimeSpan);
         }
     }
 
     public void Dispose() => _rebuildTimer.Dispose();
+
+    // A build has seen every change made before it started: the rebuild they scheduled, as a library scan does, would
+    // only do the same work again.
+    private void CancelScheduledRebuild(long seen)
+    {
+        lock (_scheduleLock)
+        {
+            if (_changes == seen)
+            {
+                _rebuildTimer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+                _pendingSince = null;
+                _immediate = false;
+            }
+        }
+    }
 
     // A dimension of 0 or a null range means unknown (not probed yet): the version stays allowed.
     internal static bool IsBlocked(VideoFacts video, IReadOnlyList<Target> targets)
@@ -263,16 +298,6 @@ public sealed class RestrictionIndex : IDisposable
             var episodes = videos.Where(e => e.IsEpisode && e.PrimaryVersionId is null).ToList();
             HideEmptyParents(episodes, e => e.SeasonId, hidden, sql);
             HideEmptyParents(episodes, e => e.SeriesId, hidden, sql);
-
-            // Same for collections: hidden once all their linked children are.
-            foreach (var (collectionId, children) in collections)
-            {
-                if (children.Count > 0 && children.All(hidden.Contains))
-                {
-                    hidden.Add(collectionId);
-                    sql.Add(collectionId);
-                }
-            }
         }
 
         // A tagged series or collection goes even when it holds nothing, and even when empty parents are kept.
@@ -295,6 +320,12 @@ public sealed class RestrictionIndex : IDisposable
                 hidden.UnionWith(ids);
                 sql.UnionWith(ids);
             }
+        }
+
+        // Last, once everything else that hides a child is in.
+        if (hideEmptyParents)
+        {
+            HideEmptyCollections(collections, hidden, sql);
         }
 
         return new IndexSnapshot(blocked, hidden, sql);
@@ -322,6 +353,26 @@ public sealed class RestrictionIndex : IDisposable
                 sql.Add(group.Key);
             }
         }
+    }
+
+    // A collection is hidden once all its linked children are. It may itself be a child of another one, listed
+    // before it: go on until nothing changes.
+    private static void HideEmptyCollections(IReadOnlyDictionary<Guid, IReadOnlyList<Guid>> collections, HashSet<Guid> hidden, HashSet<Guid> sql)
+    {
+        bool changed;
+        do
+        {
+            changed = false;
+            foreach (var (collectionId, children) in collections)
+            {
+                if (children.Count > 0 && children.All(hidden.Contains) && hidden.Add(collectionId))
+                {
+                    sql.Add(collectionId);
+                    changed = true;
+                }
+            }
+        }
+        while (changed);
     }
 
     private IndexSnapshot ComputeProfile(IndexData data, int[] profile)
@@ -395,19 +446,12 @@ public sealed class RestrictionIndex : IDisposable
         var collections = new Dictionary<Guid, IReadOnlyList<Guid>>();
         if (configuration.HideEmptyParents)
         {
-            // A movie does not know its collection: the link lives in LinkedChildren, one query per collection.
-            var linkedChildren = _serviceProvider.GetRequiredService<ILinkedChildrenService>();
-            var boxSets = libraryManager.GetItemList(new InternalItemsQuery
+            var boxSets = libraryManager.GetItemIds(new InternalItemsQuery
             {
                 IncludeItemTypes = [BaseItemKind.BoxSet],
                 Recursive = true,
-                DtoOptions = new DtoOptions(false),
             });
-
-            foreach (var boxSet in boxSets)
-            {
-                collections[boxSet.Id] = linkedChildren.GetLinkedChildrenIds(boxSet.Id);
-            }
+            collections = ReadLinkedChildren(boxSets);
         }
 
         return new IndexData(videos, containers, collections, libraryFolders, configuration);
@@ -420,6 +464,25 @@ public sealed class RestrictionIndex : IDisposable
     {
         using var context = _serviceProvider.GetRequiredService<IDbContextFactory<JellyfinDbContext>>().CreateDbContext();
         return ItemTags.Read(context.ItemValuesMap.AsNoTracking(), context.AncestorIds.AsNoTracking(), wanted);
+    }
+
+    // A movie does not know its collection: the link lives in LinkedChildren. Read in one query, as ILinkedChildrenService
+    // only answers for one collection at a time.
+    private Dictionary<Guid, IReadOnlyList<Guid>> ReadLinkedChildren(IReadOnlyList<Guid> parentIds)
+    {
+        if (parentIds.Count == 0)
+        {
+            return [];
+        }
+
+        var ids = parentIds.ToArray();
+        using var context = _serviceProvider.GetRequiredService<IDbContextFactory<JellyfinDbContext>>().CreateDbContext();
+        return context.LinkedChildren.AsNoTracking()
+            .Where(link => ids.Contains(link.ParentId))
+            .Select(link => new { link.ParentId, link.ChildId })
+            .AsEnumerable()
+            .GroupBy(link => link.ParentId, link => link.ChildId)
+            .ToDictionary(children => children.Key, children => (IReadOnlyList<Guid>)children.ToList());
     }
 
     private Dictionary<Guid, VideoRangeCategory> ReadVideoRanges()

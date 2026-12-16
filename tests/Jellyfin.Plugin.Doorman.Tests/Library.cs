@@ -2,13 +2,15 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Jellyfin.Data.Enums;
+using Jellyfin.Database.Implementations;
+using Jellyfin.Database.Implementations.Entities;
 using Jellyfin.Plugin.Doorman.Configuration;
 using Jellyfin.Plugin.Doorman.Index;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.Movies;
 using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
-using MediaBrowser.Controller.Persistence;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
@@ -131,22 +133,30 @@ internal sealed class Library
                 ? videos.GroupBy(v => v.PrimaryVersionId ?? v.Id).Select(g => (BaseItem)g.First()).ToList()
                 : videos.Cast<BaseItem>().ToList();
         });
+        libraryManager.GetItemIds(Arg.Is<InternalItemsQuery>(q => q.IncludeItemTypes.Length == 1 && q.IncludeItemTypes[0] == BaseItemKind.BoxSet))
+            .Returns(Collections.Keys.ToList());
         return libraryManager;
     }
 
-    public ILinkedChildrenService LinkedChildren()
+    // A database holding the content of the collections. Registered by factory, so that the provider disposes it.
+    public Database Database()
     {
-        var linkedChildren = Substitute.For<ILinkedChildrenService>();
-        linkedChildren.GetLinkedChildrenIds(Arg.Any<Guid>(), Arg.Any<int?>())
-            .Returns(call => Collections.GetValueOrDefault(call.Arg<Guid>()) ?? []);
-        return linkedChildren;
+        var database = new Database();
+        database.Add(context => context.LinkedChildren.AddRange(Collections.SelectMany(c => c.Value.Select((child, order) => new LinkedChildEntity
+        {
+            ParentId = c.Key,
+            ChildId = child,
+            SortOrder = order,
+            ChildType = Jellyfin.Database.Implementations.Entities.LinkedChildType.Manual,
+        }))));
+        return database;
     }
 
     public RestrictionIndex Index(PluginConfiguration? configuration = null)
     {
         var services = new ServiceCollection()
             .AddSingleton(LibraryManager())
-            .AddSingleton(LinkedChildren())
+            .AddSingleton<IDbContextFactory<JellyfinDbContext>>(_ => Database())
             .BuildServiceProvider();
         return new RestrictionIndex(services, NullLogger<RestrictionIndex>.Instance, () => configuration ?? new PluginConfiguration());
     }

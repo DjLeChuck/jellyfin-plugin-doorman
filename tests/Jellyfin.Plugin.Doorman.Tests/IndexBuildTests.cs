@@ -3,16 +3,13 @@ using System.Collections.Generic;
 using System.Linq;
 using Jellyfin.Database.Implementations;
 using Jellyfin.Database.Implementations.Entities;
-using Jellyfin.Database.Implementations.Locking;
 using Jellyfin.Plugin.Doorman.Configuration;
 using Jellyfin.Plugin.Doorman.Index;
 using Jellyfin.Plugin.Doorman.Policy;
 using MediaBrowser.Controller.Entities;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
-using NSubstitute;
 using Xunit;
 
 namespace Jellyfin.Plugin.Doorman.Tests;
@@ -21,7 +18,9 @@ namespace Jellyfin.Plugin.Doorman.Tests;
 public sealed class IndexBuildTests : IDisposable
 {
     private readonly Library _library = new();
-    private readonly Database _database = new();
+    private readonly Database _database;
+
+    public IndexBuildTests() => _database = _library.Database();
 
     public void Dispose() => _database.Dispose();
 
@@ -62,6 +61,18 @@ public sealed class IndexBuildTests : IDisposable
             snapshot.HiddenItemIds.Order());
     }
 
+    [Fact]
+    public void TheContentOfEveryCollectionIsReadAtOnce()
+    {
+        var opened = _database.Contexts;
+
+        var snapshot = Snapshot(new RestrictionRule { MinWidth = 3800, MinHeight = 2100 });
+
+        Assert.Contains(_library.Collection4K, snapshot.HiddenItemIds.AsEnumerable());
+        Assert.DoesNotContain(_library.CollectionMixed, snapshot.HiddenItemIds.AsEnumerable());
+        Assert.Equal(opened + 1, _database.Contexts);
+    }
+
     private IndexSnapshot Snapshot(RestrictionRule rule)
     {
         rule.Zones = [NetworkZone.Remote];
@@ -71,40 +82,10 @@ public sealed class IndexBuildTests : IDisposable
         // The shared fake answers container queries with collections, which is what the tag rule needs here.
         using var services = new ServiceCollection()
             .AddSingleton(libraryManager)
-            .AddSingleton(_library.LinkedChildren())
             .AddSingleton<IDbContextFactory<JellyfinDbContext>>(_database)
             .BuildServiceProvider();
         using var index = new RestrictionIndex(services, NullLogger<RestrictionIndex>.Instance, () => configuration);
 
         return index.SnapshotFor(NetworkZone.Remote, null, UnknownUser.AllRules);
-    }
-
-    private sealed class Database : IDbContextFactory<JellyfinDbContext>, IDisposable
-    {
-        // Rows are inserted without the items they belong to.
-        private readonly SqliteConnection _connection = new("Data Source=:memory:;Foreign Keys=False");
-
-        public Database()
-        {
-            _connection.Open();
-            using var context = CreateDbContext();
-            context.Database.EnsureCreated();
-        }
-
-        public JellyfinDbContext CreateDbContext()
-            => new(
-                new DbContextOptionsBuilder<JellyfinDbContext>().UseSqlite(_connection).Options,
-                NullLogger<JellyfinDbContext>.Instance,
-                Substitute.For<IJellyfinDatabaseProvider>(),
-                new NoLockBehavior(NullLogger<NoLockBehavior>.Instance));
-
-        public void Add(Action<JellyfinDbContext> rows)
-        {
-            using var context = CreateDbContext();
-            rows(context);
-            context.SaveChanges();
-        }
-
-        public void Dispose() => _connection.Dispose();
     }
 }

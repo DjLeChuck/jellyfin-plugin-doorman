@@ -5,6 +5,7 @@ using System.Linq;
 using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
+using Jellyfin.Database.Implementations;
 using Jellyfin.Plugin.Doorman.Api;
 using Jellyfin.Plugin.Doorman.Configuration;
 using Jellyfin.Plugin.Doorman.Diagnostics;
@@ -19,6 +20,7 @@ using MediaBrowser.Controller.Library;
 using MediaBrowser.Model.Serialization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -166,10 +168,8 @@ public sealed class ControllerTests(PluginInstance plugin)
             new Movie { Id = _library.Scope4K.Id, Name = "Scope", SortName = "Scope" },
             new Series { Id = _library.Series4K, Name = "Show", SortName = "Show" },
         ];
-        foreach (var item in items)
-        {
-            libraryManager.GetItemById(item.Id).Returns(item);
-        }
+        libraryManager.GetItemList(Arg.Is<InternalItemsQuery>(q => q.ItemIds.Length > 0))
+            .Returns(call => items.Where(i => call.Arg<InternalItemsQuery>().ItemIds.Contains(i.Id)).ToList());
 
         using var index = _library.Index();
         var controller = Controller(index, libraryManager, NetworkZone.Lan);
@@ -185,6 +185,43 @@ public sealed class ControllerTests(PluginInstance plugin)
         Assert.Equal((1, 0), (found.MatchingMovies, found.MatchingSeries));
         Assert.Equal([_library.Scope4K.Id], found.Movies.Select(m => m.Id));
         Assert.Equal((0, 0), (lan.HiddenMovies, lan.HiddenSeries));
+
+        // One query per preview that hides something, and none per item.
+        libraryManager.Received(2).GetItemList(Arg.Is<InternalItemsQuery>(q => q.ItemIds.Length > 0));
+        libraryManager.DidNotReceive().GetItemById(Arg.Is<Guid>(id => items.Select(i => i.Id).Contains(id)));
+    }
+
+    [Fact]
+    public void PreviewOnlyRebuildsForRulesJustSaved()
+    {
+        plugin.Configure(new PluginConfiguration());
+        using var index = new RestrictionIndex(
+            new ServiceCollection()
+                .AddSingleton(_library.LibraryManager())
+                .AddSingleton<IDbContextFactory<JellyfinDbContext>>(_ => _library.Database())
+                .BuildServiceProvider(),
+            NullLogger<RestrictionIndex>.Instance);
+        var controller = Controller(index, _library.LibraryManager(), NetworkZone.Lan);
+
+        controller.GetPreview(NetworkZone.Remote, Guid.NewGuid());
+        var built = index.EnsureBuilt();
+        controller.GetPreview(NetworkZone.Remote, Guid.NewGuid());
+        Assert.Same(built, index.EnsureBuilt());
+
+        plugin.Configure(new PluginConfiguration());
+        controller.GetPreview(NetworkZone.Remote, Guid.NewGuid());
+        Assert.NotSame(built, index.EnsureBuilt());
+    }
+
+    [Fact]
+    public void StatusReportsAZoneThatTheResolverIgnores()
+    {
+        plugin.Configure(new PluginConfiguration { Zones = [new NetworkZone { Name = "VPN", Subnets = ["100.64.0.0/99"] }] });
+        using var index = _library.Index();
+
+        var status = Controller(index, _library.LibraryManager(), NetworkZone.Lan).GetStatus().Value!;
+
+        Assert.Equal(["zone 'VPN': InvalidSubnet '100.64.0.0/99'"], status.ConfigurationProblems.Where(p => p.StartsWith("zone", StringComparison.Ordinal)));
     }
 
     [Fact]
@@ -226,7 +263,7 @@ public sealed class MaintenanceTests(PluginInstance plugin) : IDisposable
     private readonly FakeTime _time = new();
     private readonly ILibraryManager _libraryManager = new Library().LibraryManager();
     private readonly ServiceProvider _services = new ServiceCollection()
-        .AddSingleton(new Library().LinkedChildren())
+        .AddSingleton<IDbContextFactory<JellyfinDbContext>>(_ => new Library().Database())
         .AddSingleton(Options.Create(new MvcOptions()))
         .BuildServiceProvider();
 
@@ -238,7 +275,7 @@ public sealed class MaintenanceTests(PluginInstance plugin) : IDisposable
         var builds = 0;
         using var services = new ServiceCollection()
             .AddSingleton(_libraryManager)
-            .AddSingleton(new Library().LinkedChildren())
+            .AddSingleton<IDbContextFactory<JellyfinDbContext>>(_ => new Library().Database())
             .BuildServiceProvider();
         using var index = new RestrictionIndex(
             services,

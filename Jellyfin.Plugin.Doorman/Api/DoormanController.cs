@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Linq;
 using Jellyfin.Data.Enums;
@@ -8,6 +9,7 @@ using Jellyfin.Plugin.Doorman.Index;
 using Jellyfin.Plugin.Doorman.Policy;
 using Jellyfin.Plugin.Doorman.Zones;
 using MediaBrowser.Common.Api;
+using MediaBrowser.Controller.Dto;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.Movies;
 using MediaBrowser.Controller.Entities.TV;
@@ -86,16 +88,12 @@ public class DoormanController : ControllerBase
             return BadRequest();
         }
 
-        // The rules just saved must show: do not wait for the background rebuild. A search refines a preview
-        // that has just been built.
-        if (string.IsNullOrWhiteSpace(search))
-        {
-            _index.Rebuild();
-        }
+        // The rules just saved must show: do not wait for the background rebuild.
+        _index.EnsureCurrent();
 
         var snapshot = _index.SnapshotFor(zone, userId, UnknownUser.AllRules);
 
-        var hidden = snapshot.HiddenItemIds.Select(id => _libraryManager.GetItemById(id)).OfType<BaseItem>().ToList();
+        var hidden = Items(snapshot.HiddenItemIds);
         var movies = hidden.Where(i => i is Movie { PrimaryVersionId: null }).ToList();
         var series = hidden.OfType<Series>().ToList();
         var episodes = hidden.Count(i => i is Episode { PrimaryVersionId: null });
@@ -122,6 +120,22 @@ public class DoormanController : ControllerBase
             .Append(NetworkZone.Lan)
             .Append(NetworkZone.Remote)
             .Contains(zone, StringComparer.OrdinalIgnoreCase);
+
+    // In one query. It carries no user: nothing is filtered.
+    private IReadOnlyList<BaseItem> Items(FrozenSet<Guid> ids)
+        // An empty list of ids would not restrict the query at all.
+        => ids.Count == 0
+            ? []
+            : _libraryManager.GetItemList(new InternalItemsQuery
+            {
+                ItemIds = [.. ids],
+
+                // Extras and local versions too, as they are counted.
+                IncludeOwnedItems = true,
+                IncludeAlternateVersions = true,
+                GroupByPresentationUniqueKey = false,
+                DtoOptions = new DtoOptions(false),
+            });
 
     private static BaseItem[] Matching(IEnumerable<BaseItem> items, string? search)
         => string.IsNullOrWhiteSpace(search)

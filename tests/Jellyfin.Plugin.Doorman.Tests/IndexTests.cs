@@ -29,6 +29,21 @@ public class IndexTests
         Assert.Contains(_library.Scope4K.Id, Snapshot.HiddenItemIds.AsEnumerable());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NestedCollectionsAreHiddenWhateverTheirOrder(bool parentFirst)
+    {
+        Guid parent = Guid.NewGuid(), child = Guid.NewGuid();
+        KeyValuePair<Guid, IReadOnlyList<Guid>>[] entries = [new(parent, [child]), new(child, [_library.UhdOnly.Id])];
+        var collections = new Dictionary<Guid, IReadOnlyList<Guid>>(parentFirst ? entries : entries.Reverse());
+
+        var snapshot = RestrictionIndex.Compute(_library.Videos.Select(VideoFacts.From).ToList(), collections, new PluginConfiguration().Rules, hideEmptyParents: true);
+
+        Assert.Contains(parent, snapshot.HiddenItemIds.AsEnumerable());
+        Assert.Contains(child, snapshot.HiddenItemIds.AsEnumerable());
+    }
+
     [Fact]
     public void LowerAndUnknownResolutionsStayVisible()
     {

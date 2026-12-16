@@ -11,9 +11,10 @@ namespace Jellyfin.Plugin.Doorman.Infrastructure;
 // JSON parameter removes the ceiling at a similar cost.
 public static class DatabaseOptionsConfiguration
 {
-    private static int _applied;
+    private static int _satisfied;
 
-    public static bool JsonCollectionsApplied => Volatile.Read(ref _applied) == 1;
+    // False as long as a database that needs the JSON mode may be without it.
+    public static bool CollectionsUnlimited => Volatile.Read(ref _satisfied) == 1;
 
     public static void Register(IServiceCollection services)
         // Plugins register before AddJellyfinDbContext, so the database provider cannot be decorated. EF Core
@@ -22,13 +23,17 @@ public static class DatabaseOptionsConfiguration
         => services.ConfigureDbContext<JellyfinDbContext>((serviceProvider, options) =>
         {
             var provider = serviceProvider.GetService<IJellyfinDatabaseProvider>();
-            // Only SQLite has this limit.
-            if (provider?.GetType().Name != "SqliteDatabaseProvider")
+            if (provider is null)
             {
                 return;
             }
 
-            options.UseSqlite(sqlite => sqlite.UseParameterizedCollectionMode(ParameterTranslationMode.Parameter));
-            Interlocked.Exchange(ref _applied, 1);
+            // Only SQLite has this limit.
+            if (provider.GetType().Name == "SqliteDatabaseProvider")
+            {
+                options.UseSqlite(sqlite => sqlite.UseParameterizedCollectionMode(ParameterTranslationMode.Parameter));
+            }
+
+            Interlocked.Exchange(ref _satisfied, 1);
         });
 }

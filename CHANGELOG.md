@@ -13,6 +13,11 @@ All notable changes to this project are documented in this file, following
 
 ### Fixed
 
+- The preview took several seconds on a large library, again at each search. It now shows the index in force, which
+  is only rebuilt at once for rules just saved.
+- A collection holding only hidden collections could stay visible.
+- A library scan was followed by a second, identical index rebuild.
+- The status no longer says the plugin is not fully active on a database other than SQLite.
 - On the configuration page, a server error while loading or saving left the spinner turning or said nothing, and
   overlapping zone checks could show an outdated result.
 

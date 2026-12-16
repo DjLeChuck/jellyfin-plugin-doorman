@@ -3,11 +3,13 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using Jellyfin.Data.Enums;
+using Jellyfin.Database.Implementations;
 using Jellyfin.Plugin.Doorman.Configuration;
 using Jellyfin.Plugin.Doorman.Index;
 using Jellyfin.Plugin.Doorman.Policy;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
@@ -45,7 +47,7 @@ public sealed class RebuildTests : IDisposable
         });
         var services = new ServiceCollection()
             .AddSingleton(_libraryManager)
-            .AddSingleton(new Library().LinkedChildren())
+            .AddSingleton<IDbContextFactory<JellyfinDbContext>>(_ => new Library().Database())
             .BuildServiceProvider();
         _index = new RestrictionIndex(services, NullLogger<RestrictionIndex>.Instance, () => _configuration, _time);
     }
@@ -140,6 +142,33 @@ public sealed class RebuildTests : IDisposable
         // Later changes are debounced again.
         _index.ScheduleRebuild();
         Advance(30);
+        Assert.Equal(2, _builds);
+    }
+
+    // A scan ends with a rebuild of its own: the one its changes scheduled would only repeat it.
+    [Fact]
+    public void ABuildReplacesTheRebuildScheduledBeforeIt()
+    {
+        _index.ScheduleRebuild();
+        _index.Rebuild();
+        Advance(3600);
+
+        Assert.Equal(1, _builds);
+    }
+
+    [Fact]
+    public void AChangeDuringABuildIsStillRebuilt()
+    {
+        _release.Reset();
+        var build = new Thread(() => _index.Rebuild());
+        build.Start();
+        Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref _builds) == 1, TimeSpan.FromSeconds(5)));
+        _index.ScheduleRebuild();
+        _release.Set();
+        build.Join();
+
+        Advance(30);
+
         Assert.Equal(2, _builds);
     }
 

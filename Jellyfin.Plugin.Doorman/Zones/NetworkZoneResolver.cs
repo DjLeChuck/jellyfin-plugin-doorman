@@ -49,16 +49,24 @@ public class NetworkZoneResolver
             return null;
         }
 
-        // Cached per request: the check runs for every query.
-        if (context.Items.TryGetValue(_cacheKey, out var cached) && cached is string known)
+        // Cached per request: the check runs for every query. Locked, since a request may run queries in parallel and
+        // Items is not thread safe.
+        lock (context.Items)
         {
-            return known;
+            if (context.Items.TryGetValue(_cacheKey, out var cached) && cached is string known)
+            {
+                return known;
+            }
         }
 
         var address = context.GetNormalizedRemoteIP();
         var zone = MatchCustomZone(address, configuration.Zones)
                    ?? (_networkManager.IsInLocalNetwork(address) ? NetworkZone.Lan : NetworkZone.Remote);
-        context.Items[_cacheKey] = zone;
+        lock (context.Items)
+        {
+            context.Items[_cacheKey] = zone;
+        }
+
         DetectUndeclaredProxy(context, address, zone);
         return zone;
     }

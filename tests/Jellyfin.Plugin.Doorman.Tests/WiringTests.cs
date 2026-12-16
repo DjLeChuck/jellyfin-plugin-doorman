@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using Jellyfin.Database.Implementations;
 using Jellyfin.Plugin.Doorman.Index;
 using Jellyfin.Plugin.Doorman.Infrastructure;
 using Jellyfin.Plugin.Doorman.Interception;
@@ -10,6 +11,7 @@ using MediaBrowser.Controller;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Persistence;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using NSubstitute;
@@ -41,7 +43,7 @@ public class WiringTests
             _ = sp.GetRequiredService<IItemRepository>();
             return libraryManager;
         });
-        services.AddSingleton(library.LinkedChildren());
+        services.AddSingleton<IDbContextFactory<JellyfinDbContext>>(_ => library.Database());
         services.AddSingleton<NetworkZoneResolver>();
         services.AddSingleton<RestrictionIndex>();
         services.AddSingleton<AccessPolicy>();
@@ -62,6 +64,22 @@ public class WiringTests
 
         using var provider = services.BuildServiceProvider();
         Assert.Equal("decorated original", provider.GetRequiredService<ISample>().Name);
+    }
+
+    // Only SQLite limits the number of parameters: another database is not reported as missing the JSON mode.
+    [Fact]
+    public void AnotherDatabaseNeedsNoCollectionMode()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton(Substitute.For<IJellyfinDatabaseProvider>());
+        DatabaseOptionsConfiguration.Register(services);
+        services.AddDbContext<JellyfinDbContext>(options => options.UseSqlite("Data Source=:memory:"));
+        using var provider = services.BuildServiceProvider();
+        using var scope = provider.CreateScope();
+
+        _ = scope.ServiceProvider.GetRequiredService<DbContextOptions<JellyfinDbContext>>();
+
+        Assert.True(DatabaseOptionsConfiguration.CollectionsUnlimited);
     }
 
     [Fact]

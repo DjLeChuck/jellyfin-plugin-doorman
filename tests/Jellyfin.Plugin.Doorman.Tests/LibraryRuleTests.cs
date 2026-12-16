@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Jellyfin.Database.Implementations;
 using Jellyfin.Plugin.Doorman.Configuration;
 using Jellyfin.Plugin.Doorman.Index;
 using Jellyfin.Plugin.Doorman.Interception;
@@ -8,6 +9,7 @@ using Jellyfin.Plugin.Doorman.Policy;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Model.Library;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
@@ -90,7 +92,7 @@ public sealed class LibraryRuleTests : IDisposable
             .Returns(content.Select(v => v.Id).ToList());
         var services = new ServiceCollection()
             .AddSingleton(libraryManager)
-            .AddSingleton(_library.LinkedChildren())
+            .AddSingleton<IDbContextFactory<JellyfinDbContext>>(_ => _library.Database())
             .BuildServiceProvider();
         var index = new RestrictionIndex(services, NullLogger<RestrictionIndex>.Instance, () => new PluginConfiguration { Rules = [rule] });
         _indexes.Add(index);
