@@ -151,7 +151,8 @@ Review the diff for security and cost before committing.
   when the change is not obvious. Commit only when asked.
 - Record user-visible changes in `CHANGELOG.md`, under the version to be released.
 - Keep `build.yaml`, `meta.json`, the csproj `Version` and `Plugin.cs` (`Id`, `Name`) consistent. The GUID must never change.
-- `Jellyfin.*` package versions (12.4.0) and `targetAbi` track the server version: change them together.
+- `Jellyfin.*` package versions (12.4.0) and `targetAbi` track the server version: change them together, then run
+  `tests/local/endpoints.sh` and look at every new operation before adding it to `tests/endpoints.txt`.
 
 ## Pitfalls
 

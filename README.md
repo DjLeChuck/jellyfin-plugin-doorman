@@ -251,6 +251,11 @@ real Jellyfin from the dev shell, with state under `.dev/` (git-ignored).
    password. The script fails if a row is not what `JF_EXPECT` calls for, if a stream serves a file that is
    not among the sources offered to the client, or if a home screen row lists an item the client cannot open.
 
+`tests/local/endpoints.sh`, with the same variables and `JF_URL` on a remote address, takes the inventory of the
+server's API: it fails on an operation that is not in `tests/endpoints.txt`, then calls every `GET` as an ordinary user
+and anonymously and reports the answers showing something hidden. Run it when the Jellyfin version changes, then
+`endpoints.sh --write` once the new operations have been looked at.
+
 `tests/local/inflate-db.sh <nb 4K> <nb 1080p>` clones movies in the SQLite database to check
 behaviour with tens of thousands of hidden items.
 
