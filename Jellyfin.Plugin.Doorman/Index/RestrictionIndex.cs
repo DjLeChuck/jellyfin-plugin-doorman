@@ -469,12 +469,14 @@ public sealed class RestrictionIndex : IDisposable
                 });
 
                 // Only a rule with tags looks up the library of a container.
-                IEnumerable<Guid> containerIds = !tagged.Contains(libraryId) ? [] : libraryManager.GetItemIds(new InternalItemsQuery
-                {
-                    TopParentIds = library.PhysicalFolderIds,
-                    IncludeItemTypes = _containerKinds,
-                    Recursive = true,
-                });
+                IEnumerable<Guid> containerIds = !tagged.Contains(libraryId)
+                    ? []
+                    : libraryManager.GetItemIds(new InternalItemsQuery
+                    {
+                        TopParentIds = library.PhysicalFolderIds,
+                        IncludeItemTypes = _containerKinds,
+                        Recursive = true,
+                    });
 
                 foreach (var itemId in videoIds.Concat(containerIds))
                 {
