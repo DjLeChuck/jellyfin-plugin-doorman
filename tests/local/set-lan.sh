@@ -6,7 +6,8 @@ set -euo pipefail
 # through the machine's own non-loopback address.
 base=http://127.0.0.1:8096
 user=${JF_USER:-test}
-pass=${JF_PASS:-test-pass-1}
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+pass=${JF_PASS:-$(<"$root/.dev/password")}
 client='MediaBrowser Client="dm-lan", Device="cli", DeviceId="dm-lan", Version="0.1"'
 
 case "${1:-}" in

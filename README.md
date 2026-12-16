@@ -237,7 +237,8 @@ real Jellyfin from the dev shell, with state under `.dev/` (git-ignored).
    1080p + 4K, 1080p only, 3840x1600, HDR10, HLG, Dolby Vision, series, tagged titles, and a private library).
 2. `dotnet build -c Release`.
 3. `tests/local/start-server.sh`: copies the plugin and starts Jellyfin.
-4. `tests/local/provision.sh`: runs the setup wizard, creates the libraries, the test user, a rule
+4. `tests/local/provision.sh`: runs the setup wizard, creates the libraries, the test user (with a random password
+   kept in `.dev/password`, since the server listens on the LAN), a rule
    hiding the private library, one hiding a tag and one blocking Dolby Vision.
 5. `tests/local/set-lan.sh bogus|reset`: sets a bogus LAN subnet (`bogus`) or restores the default
    (`reset`). The script itself always talks to `127.0.0.1`, which stays local. To act as a remote

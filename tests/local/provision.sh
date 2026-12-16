@@ -4,17 +4,29 @@ set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 JF_URL=${JF_URL:-http://127.0.0.1:8096}
 user='test'
-pass=test-pass-1
+# The server also listens on the LAN, to be reached as a remote client: its administrator gets a random password.
+passfile=$root/.dev/password
+pass=${JF_PASS:-}
+if [[ -z "$pass" && -f "$passfile" ]]; then
+    pass=$(<"$passfile")
+fi
 client='MediaBrowser Client="dm-provision", Device="cli", DeviceId="dm-provision", Version="0.1"'
 json='Content-Type: application/json'
 
 if [[ $(curl -sSf "$JF_URL/System/Info/Public" | jq -r .StartupWizardCompleted) == false ]]; then
+    [[ -n "$pass" ]] || pass=$(head -c 18 /dev/urandom | base64 | tr '+/' '-_')
+    (umask 077 && printf '%s\n' "$pass" >"$passfile")
     curl -sSf -X POST -H "$json" -d '{"UICulture":"en-US","MetadataCountryCode":"US","PreferredMetadataLanguage":"en"}' "$JF_URL/Startup/Configuration" >/dev/null
     # The first GET creates the default user that the POST below renames.
     curl -sSf "$JF_URL/Startup/User" >/dev/null
     curl -sSf -X POST -H "$json" -d "$(printf '{"Name":"%s","Password":"%s"}' "$user" "$pass")" "$JF_URL/Startup/User" >/dev/null
     curl -sSf -X POST -H "$json" -d '{"EnableRemoteAccess":true,"EnableAutomaticPortMapping":false}' "$JF_URL/Startup/RemoteAccess" >/dev/null
     curl -sSf -X POST "$JF_URL/Startup/Complete" >/dev/null
+fi
+
+if [[ -z "$pass" ]]; then
+    echo "Set JF_PASS to the password of '$user', or delete .dev/server to start over" >&2
+    exit 1
 fi
 
 token=$(curl -sSf -X POST -H "$json" -H "Authorization: $client" \
