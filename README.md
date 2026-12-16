@@ -5,7 +5,7 @@
 A Jellyfin 12.4 plugin that restricts what clients can see and play, depending on their network zone
 and user.
 
-> **Status: early release (v0.1.2.0).** Rules can use the resolution, the video range (HDR, Dolby Vision), the
+> **Status: early release (v0.1.3.0).** Rules can use the resolution, the video range (HDR, Dolby Vision), the
 > library and tags. The plugin is about videos: other media are not handled.
 
 ## What it does

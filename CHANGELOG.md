@@ -5,6 +5,8 @@ All notable changes to this project are documented in this file, following
 
 ## [Unreleased]
 
+## [0.1.3.0] - 2026-12-17
+
 ### Changed
 
 - On the configuration page, errors and warnings are named in words instead of by their color alone, checkbox
@@ -61,7 +63,8 @@ First release, for Jellyfin 12.4.
 - Fallback to an allowed version when the one being watched is blocked.
 - Configuration page in English and French, with a preview of what a user cannot see.
 
-[Unreleased]: https://github.com/DjLeChuck/jellyfin-plugin-doorman/compare/v0.1.2.0...HEAD
+[Unreleased]: https://github.com/DjLeChuck/jellyfin-plugin-doorman/compare/v0.1.3.0...HEAD
+[0.1.3.0]: https://github.com/DjLeChuck/jellyfin-plugin-doorman/compare/v0.1.2.0...v0.1.3.0
 [0.1.2.0]: https://github.com/DjLeChuck/jellyfin-plugin-doorman/compare/v0.1.1.0...v0.1.2.0
 [0.1.1.0]: https://github.com/DjLeChuck/jellyfin-plugin-doorman/compare/v0.1.0.0...v0.1.1.0
 [0.1.0.0]: https://github.com/DjLeChuck/jellyfin-plugin-doorman/releases/tag/v0.1.0.0
