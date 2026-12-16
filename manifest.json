@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/DjLeChuck/jellyfin-plugin-doorman/main/images/banner.png",
     "versions": [
       {
+        "version": "0.1.3.0",
+        "changelog": "### Changed\n\n- On the configuration page, errors and warnings are named in words instead of by their color alone, checkbox\n  groups and messages that change are announced by screen readers, and the preview lists the saved zones only.\n- The preview API answers 400 to an unknown zone or a missing user, instead of a report with nothing hidden.\n\n### Fixed\n\n- The preview took several seconds on a large library, again at each search. It now shows the index in force, which\n  is only rebuilt at once for rules just saved.\n- A collection holding only hidden collections could stay visible.\n- A library scan was followed by a second, identical index rebuild.\n- The status no longer says the plugin is not fully active on a database other than SQLite.\n- On the configuration page, a field changed while saving stayed on screen without being saved: the form is now blocked\n  meanwhile. A preview made before saving is cleared.\n- On the configuration page, a server error while loading or saving left the spinner turning or said nothing, and\n  overlapping zone checks could show an outdated result.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/DjLeChuck/jellyfin-plugin-doorman/releases/download/v0.1.3.0/doorman_0.1.3.0.zip",
+        "checksum": "6213482bcf41510280f43cda0a231337",
+        "timestamp": "2026-12-16T23:07:06Z"
+      },
+      {
         "version": "0.1.2.0",
         "changelog": "### Fixed\n\n- The content of a playlist listed hidden items, with their details.\n\n### Added\n\n- A warning, on the configuration page and in the log, when a reverse proxy that Jellyfin does not know hides\n  where clients are.",
         "targetAbi": "12.4.0.0",
