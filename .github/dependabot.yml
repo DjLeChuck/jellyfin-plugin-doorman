@@ -1,0 +1,20 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      nuget:
+        patterns: ["*"]
+    # These follow the targeted Jellyfin server, not their latest release.
+    ignore:
+      - dependency-name: "Jellyfin.*"
+      - dependency-name: "Microsoft.EntityFrameworkCore.*"

@@ -24,6 +24,8 @@ dotnet test                 # xUnit against the real Jellyfin packages
 scripts/package.sh          # dist/doorman_<version>.zip, after checking the versions agree
 ```
 
+After touching a script or a workflow, run `shellcheck` and `actionlint` (both in the dev shell).
+
 There is no `make` target. `TreatWarningsAsErrors`, `AnalysisMode=Recommended`, every security and performance
 rule, and StyleCop (`.editorconfig`) are on for both projects (`Directory.Build.props`): a warning fails the
 build, so fix it rather than suppressing it (the few suppressions in the code are deliberate and narrow). The
@@ -51,7 +53,7 @@ Jellyfin.Plugin.Doorman/
                    ExpressionReferenceFinder
   Diagnostics/     Log (source-generated), DecorationStatus (self-diagnostic)
 scripts/           package.sh (release archive), update-manifest.sh (plugin repository), changelog.sh
-.github/workflows/ ci.yml, release.yml (on a v<version> tag)
+.github/workflows/ ci.yml, codeql.yml, release.yml (on a v<version> tag); actions pinned by commit SHA
 tests/
   Jellyfin.Plugin.Doorman.Tests/     xUnit + NSubstitute
   local/*.sh, e2e.sh, bench_sqlite.py

@@ -107,7 +107,8 @@ dotnet test
 ```
 
 Without Nix, install the .NET 10 SDK and run the same commands. The build treats warnings as errors
-(`AnalysisMode=Recommended`, StyleCop).
+(recommended analyzers, every security and performance rule, StyleCop). CI also runs `shellcheck` on the scripts,
+and CodeQL analyzes the code.
 
 ## Install
 
