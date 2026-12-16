@@ -29,6 +29,12 @@
               pkgs.jellyfin
               pkgs.jellyfin-ffmpeg
               pkgs.sqlite
+
+              # Linters for the scripts, the workflows and this flake.
+              pkgs.shellcheck
+              pkgs.actionlint
+              pkgs.nixfmt
+              pkgs.nixd
             ];
 
             DOTNET_CLI_TELEMETRY_OPTOUT = "1";
