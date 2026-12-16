@@ -1,5 +1,5 @@
 # Operations of the API of Jellyfin 12.4, checked by tests/local/endpoints.sh.
-# A leak is accepted by a note on the line: "GET /Path # known: why".
+# A leak is accepted by a note on the line, for the markers it names only: "GET /Path # known(marker,other): why".
 DELETE /Audio/{itemId}/Lyrics
 DELETE /Auth/Keys/{key}
 DELETE /Branding/Splashscreen
@@ -75,7 +75,7 @@ GET /Genres/{genreName}
 GET /Genres/{name}/Images/{imageType}
 GET /Genres/{name}/Images/{imageType}/{imageIndex}
 GET /GetUtcTime
-GET /Items # known: actor names, as for /Persons (README, known limitations)
+GET /Items # known(secretactor,secretgenre): actor and genre names in a search (README, known limitations)
 GET /Items/Counts
 GET /Items/Filters
 GET /Items/Filters2
@@ -147,7 +147,7 @@ GET /MusicGenres/{name}/Images/{imageType}/{imageIndex}
 GET /MusicGenres/{name}/InstantMix
 GET /Packages
 GET /Packages/{name}
-GET /Persons # known: actor and director names (README, known limitations)
+GET /Persons # known(secretactor): actor and director names (README, known limitations)
 GET /Persons/{name}
 GET /Persons/{name}/Images/{imageType}
 GET /Persons/{name}/Images/{imageType}/{imageIndex}
@@ -167,7 +167,7 @@ GET /QuickConnect/Enabled
 GET /Repositories
 GET /ScheduledTasks
 GET /ScheduledTasks/{taskId}
-GET /Search/Hints # known: actor names, as for /Persons (README, known limitations)
+GET /Search/Hints # known(secretactor,secretgenre): actor and genre names (README, known limitations)
 GET /Sessions
 GET /Shows/NextUp
 GET /Shows/Upcoming

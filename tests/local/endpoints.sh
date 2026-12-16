@@ -42,7 +42,7 @@ sed -n 's/^\([A-Z]* [^ #]*\).*/\1/p' "$list" | LC_ALL=C sort >"$work/listed"
 if [[ "${1:-}" == --write ]]; then
     {
         sed -n '/^#/p' "$list"
-        awk 'NR == FNR { if ($0 !~ /^#/) note[$1 " " $2] = $0; next } { print ($0 in note ? note[$0] : $0) }' \
+        awk 'FILENAME == ARGV[1] { if ($0 !~ /^#/) note[$1 " " $2] = $0; next } { print ($0 in note ? note[$0] : $0) }' \
             "$list" "$work/current"
     } >"$work/list"
     cp "$work/list" "$list"
@@ -114,14 +114,23 @@ jq -r --arg user "$viewer_id" --arg all "$all" --arg lib "$HIDDEN_LIB" \
     ' "$work/openapi.json" | LC_ALL=C sort -u >"$work/calls"
 
 : >"$work/leaks"
+: >"$work/unsearched"
 answered=0
 while IFS=$'\t' read -r op url; do
     for who in user anonymous; do
         auth=()
         [[ $who == anonymous ]] || auth=(-H "$token")
+        # curl leaves the file as it was when nothing comes: the previous answer must not be searched again.
+        : >"$work/body"
         # Some endpoints stream or never answer: what came within the delay is still searched.
-        code=$(curl -s -o "$work/body" -m 10 --max-filesize 5000000 -w '%{http_code}' "${auth[@]}" "$JF_URL$url" || true)
+        status=0
+        code=$(curl -s -o "$work/body" -m 10 --max-filesize 5000000 -w '%{http_code}' "${auth[@]}" "$JF_URL$url") || status=$?
         [[ "$code" == 2* ]] || continue
+        # 63: over the size limit.
+        if ((status == 63)); then
+            printf '%s\t%s\t%s\n' "$op" "$who" "$url" >>"$work/unsearched"
+            continue
+        fi
         answered=$((answered + 1))
         # An id the request itself named proves nothing when the answer only repeats it.
         found=$(grep -aowiFf "$work/markers" "$work/body" | tr '[:upper:]' '[:lower:]' | LC_ALL=C sort -u |
@@ -133,15 +142,30 @@ while IFS=$'\t' read -r op url; do
 done <"$work/calls"
 
 echo "== $(wc -l <"$work/calls") URLs called, as a user and anonymously: $answered answers searched"
-# A known leak is one the list explains, after "# known:".
+if [[ -s "$work/unsearched" ]]; then
+    failures=1
+    echo "== Answers too large to be searched"
+    cut -f1-3 "$work/unsearched" | head
+fi
+
+# A leak is accepted marker by marker: "# known(marker,other): why". Anything else the same operation shows fails.
 while IFS= read -r op; do
-    note=$(grep -m1 -F -- "$op # known:" "$list" || true)
-    if [[ -n "$note" ]]; then
+    note=$(grep -m1 -F -- "$op # known(" "$list" || true)
+    accepted=$(sed -n 's/.* # known(\([^)]*\)).*/\1/p' <<<"$note" | tr '[:upper:]' '[:lower:]')
+    new=$(awk -F'\t' -v op="$op" -v accepted="$accepted" '
+        BEGIN { split(accepted, list, ","); for (i in list) known[list[i]] = 1 }
+        $1 == op {
+            n = split($4, found, ",")
+            rest = ""
+            for (i = 1; i <= n; i++) if (!(found[i] in known)) rest = rest (rest == "" ? "" : ",") found[i]
+            if (rest != "") print "         " $2 " " $3 " -> " rest
+        }' "$work/leaks")
+    if [[ -z "$new" ]]; then
         echo "known  $note"
     else
         failures=1
         echo "LEAK   $op"
-        awk -F'\t' -v op="$op" '$1 == op { print "         " $2 " " $3 " -> " $4 }' "$work/leaks" | head -4
+        head -4 <<<"$new"
     fi
 done < <(cut -f1 "$work/leaks" | LC_ALL=C sort -u)
 

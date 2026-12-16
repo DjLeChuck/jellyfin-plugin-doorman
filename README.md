@@ -279,7 +279,8 @@ dotnet test
   display settings.
 - Folders inside a hidden library are not videos: someone who knows the id of one can still open it and read
   its name. Its videos stay hidden.
-- Actor and director names are still listed by `/Persons` for users without parental restrictions.
+- Actor and director names are still listed by `/Persons` for users without parental restrictions, and a search can
+  return them, as well as the genres of hidden media. The media themselves do not show.
 - Playlists themselves are not hidden: hidden items are left out of their content, so a playlist that only holds
   4K items shows up empty. Moving an entry from a restricted zone may put it at the wrong position, since the client
   does not see the hidden ones.
