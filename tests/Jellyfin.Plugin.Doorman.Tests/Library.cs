@@ -113,9 +113,17 @@ internal sealed class Library
         libraryManager.GetItemList(Arg.Any<InternalItemsQuery>()).Returns(call =>
         {
             var query = call.Arg<InternalItemsQuery>();
-            if (query.IncludeItemTypes.Contains(BaseItemKind.BoxSet))
+            // BoxSets are the only containers this library holds as items.
+            if (query.IncludeItemTypes.Length > 0)
             {
-                return Collections.Keys.Select(id => (BaseItem)new BoxSet { Id = id }).ToList();
+                return query.IncludeItemTypes.Contains(BaseItemKind.BoxSet)
+                    ? Collections.Keys.Select(id => (BaseItem)new BoxSet { Id = id }).ToList()
+                    : [];
+            }
+
+            if (!query.MediaTypes.Contains(MediaType.Video) || query.IsFolder != false)
+            {
+                return [];
             }
 
             var videos = Videos.Where(v => query.IncludeOwnedItems || v.OwnerId == Guid.Empty);
