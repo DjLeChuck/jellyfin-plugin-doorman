@@ -44,7 +44,8 @@ Jellyfin.Plugin.Doorman/
   Index/           RestrictionIndex + IndexSnapshot, IndexMaintenanceService, RebuildIndexPostScanTask
   Interception/    decorators of IItemRepository, IItemQueryHelpers, IMediaSourceManager, IUserViewManager,
                    ITVSeriesManager
-  Filters/         AccessGuardFilter (MVC resource filter, answers 404), SourceFallbackFilter (MVC action filter)
+  Filters/         AccessGuardFilter (MVC resource filter, answers 404), SourceFallbackFilter and
+                   BrowseExclusionFilter (MVC action filters)
   Infrastructure/  InterceptingProxy (DispatchProxy), ServiceCollectionDecoration, DatabaseOptionsConfiguration,
                    ExpressionReferenceFinder
   Diagnostics/     Log (source-generated), DecorationStatus (self-diagnostic)
@@ -83,6 +84,10 @@ tests/
 - **A card can carry a blocked version id** (*Continue watching* keeps it, for the position) and clients then ask
   `PlaybackInfo` for that source: `SourceFallbackFilter` drops the choice. It reads the request type by name,
   and the self-diagnostic checks it still exists.
+- **Non-recursive listings never reach the repository**: the core reads folder, collection and season children in
+  memory, so `BrowseExclusionFilter` adds the hidden ids to `excludeItemIds` of `GetItems`.
+- **Recognize an endpoint by its action, not its path**: routing also accepts a trailing slash. The controller and
+  action names are strings, so the self-diagnostic checks they still exist.
 - **Answer 404, not 403**, so the existence of an item is not confirmed.
 - **A rule with libraries and no criterion hides them whole**: the videos, plus the library and its physical
   folders. "My Media" is built in memory, hence the `IUserViewManager` decorator. An item does not know its

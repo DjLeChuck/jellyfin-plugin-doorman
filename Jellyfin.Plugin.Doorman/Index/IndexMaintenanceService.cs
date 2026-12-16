@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Jellyfin.Plugin.Doorman.Diagnostics;
@@ -111,6 +112,19 @@ public sealed class IndexMaintenanceService : IHostedService, IDisposable
         if (Type.GetType(SourceFallbackFilter.RequestTypeName)?.GetProperty("MediaSourceId") is null)
         {
             DecorationStatus.Report("PlaybackInfo request", "not found, playing a blocked version will fail instead of falling back");
+        }
+
+        var files = Type.GetType(AccessGuardFilter.FileControllerTypeName);
+        foreach (var name in AccessGuardFilter.FileActions.Where(name => files?.GetMethod(name) is null))
+        {
+            DecorationStatus.Report($"LibraryController.{name}", "not found, blocked versions may be downloadable");
+        }
+
+        var items = Type.GetType(BrowseExclusionFilter.ControllerTypeName);
+        foreach (var name in BrowseExclusionFilter.Actions.Where(name =>
+                     items?.GetMethod(name)?.GetParameters().Any(p => p.Name == BrowseExclusionFilter.ExcludeArgument) != true))
+        {
+            DecorationStatus.Report($"ItemsController.{name}", "not found, browsing folders and collections may list hidden items");
         }
 
         if (!DatabaseOptionsConfiguration.JsonCollectionsApplied)

@@ -1,10 +1,13 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Jellyfin.Plugin.Doorman.Diagnostics;
 using Jellyfin.Plugin.Doorman.Index;
 using Jellyfin.Plugin.Doorman.Policy;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Abstractions;
+using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.Extensions.Logging;
 
@@ -12,6 +15,11 @@ namespace Jellyfin.Plugin.Doorman.Filters;
 
 public class AccessGuardFilter : IAsyncResourceFilter
 {
+    // Jellyfin.Api is not referenced by plugins.
+    internal const string FileControllerTypeName = "Jellyfin.Api.Controllers.LibraryController, Jellyfin.Api";
+
+    internal static readonly string[] FileActions = ["GetDownload", "GetFile"];
+
     private static readonly string[] _itemIdKeys = ["itemId", "routeItemId"];
     private static readonly string[] _mediaSourceIdKeys = ["mediaSourceId", "routeMediaSourceId"];
 
@@ -64,7 +72,7 @@ public class AccessGuardFilter : IAsyncResourceFilter
             }
 
             // /Download and /File serve item.Path directly, bypassing the media source decorator.
-            if (IsFileRoute(context.HttpContext.Request.Path) && snapshot.IsBlockedVersion(itemId))
+            if (IsFileAction(context.ActionDescriptor) && snapshot.IsBlockedVersion(itemId))
             {
                 return "blocked version file";
             }
@@ -94,10 +102,8 @@ public class AccessGuardFilter : IAsyncResourceFilter
     internal static bool IsImageRoute(PathString path)
         => path.Value?.Contains("/Images/", StringComparison.OrdinalIgnoreCase) == true;
 
-    private static bool IsFileRoute(PathString path)
-    {
-        var value = path.Value ?? string.Empty;
-        return value.EndsWith("/Download", StringComparison.OrdinalIgnoreCase)
-               || value.EndsWith("/File", StringComparison.OrdinalIgnoreCase);
-    }
+    // By action rather than by path: routing also accepts a trailing slash, for one.
+    private static bool IsFileAction(ActionDescriptor action)
+        => action is ControllerActionDescriptor { ControllerName: "Library" } controller
+            && FileActions.Contains(controller.ActionName);
 }

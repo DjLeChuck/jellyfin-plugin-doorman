@@ -56,12 +56,14 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
 
         serviceCollection.AddSingleton<AccessGuardFilter>();
         serviceCollection.AddSingleton<SourceFallbackFilter>();
+        serviceCollection.AddSingleton<BrowseExclusionFilter>();
         // PostConfigure, not Configure: plugins register before AddJellyfinApi, so a Configure would run
         // before the MVC setup and the filter would be lost.
         serviceCollection.PostConfigure<MvcOptions>(options =>
         {
             options.Filters.AddService<AccessGuardFilter>();
             options.Filters.AddService<SourceFallbackFilter>();
+            options.Filters.AddService<BrowseExclusionFilter>();
         });
     }
 

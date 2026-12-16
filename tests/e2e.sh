@@ -113,6 +113,25 @@ row "Anonymous stream, 4K source" "$(curl -s -o /dev/null -w '%{http_code}' -r 0
 row "Download 4K version" "$(code "/Items/$MIXED_4K/Download")"
 row "Download 4K-only movie" "$(code "/Items/$UHD_ONLY/Download")"
 
+# Routing also accepts a trailing slash: it must not give more than the plain path.
+bypasses=0
+for endpoint in Download File; do
+    plain=$(code "/Items/$MIXED_4K/$endpoint")
+    slashed=$(code "/Items/$MIXED_4K/$endpoint/")
+    [[ "$plain" == "$slashed" ]] || bypasses=$((bypasses + 1))
+    row "$endpoint 4K version, trailing slash" "$slashed (plain path: $plain)"
+done
+
+# MIXED_COLLECTION holds a 4K-only movie and an allowed one: browsing it must show what a recursive query shows.
+if [[ -n "${MIXED_COLLECTION:-}" ]]; then
+    echo "== Browsing"
+    ids() { get "/Items?userId=$uid&parentId=$MIXED_COLLECTION$1" | jq -c '[.Items[].Id] | sort'; }
+    recursive=$(ids "&recursive=true")
+    browsed=$(ids "")
+    [[ "$browsed" == "$recursive" ]] || bypasses=$((bypasses + 1))
+    row "Items in the mixed collection" "$(jq length <<<"$browsed") (recursive query: $(jq length <<<"$recursive"))"
+fi
+
 # A rule on video ranges: DV_ONLY only exists in a blocked range, DV_MIXED has one other version, DV_SOURCE is its
 # blocked one. HDR_KEPT lists movies in ranges no rule blocks.
 if [[ -n "${DV_ONLY:-}" ]]; then
@@ -187,7 +206,8 @@ if [[ -n "${TAGGED_MOVIE:-}" ]]; then
     done
 fi
 
-if ((leaks > 0 || broken > 0)); then
-    echo "FAILED: $leaks stream(s) served a file that is not offered, $broken listed item(s) inaccessible" >&2
+if ((leaks > 0 || broken > 0 || bypasses > 0)); then
+    echo "FAILED: $leaks stream(s) served a file that is not offered, $broken listed item(s) inaccessible," \
+        "$bypasses restriction(s) bypassed" >&2
     exit 1
 fi

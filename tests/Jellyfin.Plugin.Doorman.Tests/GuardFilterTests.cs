@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Threading.Tasks;
 using Jellyfin.Plugin.Doorman.Configuration;
 using Jellyfin.Plugin.Doorman.Filters;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Abstractions;
+using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Routing;
@@ -32,16 +34,23 @@ public class GuardFilterTests
         // Without a source, the core picks the first allowed one.
         Assert.Null(Deny($"/Videos/{Mixed}/stream", [("itemId", Mixed.ToString())]));
         Assert.Null(Deny($"/Videos/{Mixed}/stream", [("itemId", Mixed.ToString())], $"?MediaSourceId={_library.MergedAlt1080.Id:N}"));
-        Assert.Null(Deny($"/Items/{_library.MergedAlt1080.Id}/Download", [("itemId", _library.MergedAlt1080.Id.ToString())]));
+        Assert.Null(Deny($"/Items/{_library.MergedAlt1080.Id}/Download", [("itemId", _library.MergedAlt1080.Id.ToString())], action: "GetDownload"));
     }
 
     [Fact]
     public void BlockedVersionIsDeniedByEveryRoute()
     {
         Assert.NotNull(Deny($"/Videos/{Mixed}/stream", [("itemId", Mixed.ToString())], $"?mediaSourceId={Mixed:N}"));
-        Assert.NotNull(Deny($"/Items/{Mixed}/Download", [("itemId", Mixed.ToString())]));
+        Assert.NotNull(Deny($"/Items/{Mixed}/Download", [("itemId", Mixed.ToString())], action: "GetDownload"));
         Assert.NotNull(Deny("/Videos/x/y/Subtitles/0/Stream.srt", [("routeItemId", Mixed.ToString()), ("routeMediaSourceId", Mixed.ToString("N"))]));
     }
+
+    [Theory]
+    [InlineData("/Items/{0}/Download/", "GetDownload")]
+    [InlineData("/items/{0}/download", "GetDownload")]
+    [InlineData("/Items/{0}/File/", "GetFile")]
+    public void BlockedVersionFileIsDeniedHoweverThePathIsWritten(string path, string action)
+        => Assert.NotNull(Deny(string.Format(CultureInfo.InvariantCulture, path, Mixed), [("itemId", Mixed.ToString())], action: action));
 
     [Fact]
     public void ListingAHiddenParentIsDenied()
@@ -67,7 +76,7 @@ public class GuardFilterTests
         Assert.Equal(denied, context.Result is NotFoundResult);
     }
 
-    private static ResourceExecutingContext Context(string path, (string Key, string Value)[] route, string? query)
+    private static ResourceExecutingContext Context(string path, (string Key, string Value)[] route, string? query, string? action = null)
     {
         var http = new DefaultHttpContext();
         http.Request.Path = path;
@@ -82,9 +91,9 @@ public class GuardFilterTests
             routeData.Values[key] = value;
         }
 
-        return new ResourceExecutingContext(new ActionContext(http, routeData, new ActionDescriptor()), new List<IFilterMetadata>(), new List<IValueProviderFactory>());
+        return new ResourceExecutingContext(new ActionContext(http, routeData, action is null ? new ActionDescriptor() : new ControllerActionDescriptor { ControllerName = "Library", ActionName = action }), new List<IFilterMetadata>(), new List<IValueProviderFactory>());
     }
 
-    private string? Deny(string path, (string Key, string Value)[] route, string? query = null)
-        => AccessGuardFilter.GetDenyReason(Context(path, route, query), _library.Snapshot);
+    private string? Deny(string path, (string Key, string Value)[] route, string? query = null, string? action = null)
+        => AccessGuardFilter.GetDenyReason(Context(path, route, query, action), _library.Snapshot);
 }

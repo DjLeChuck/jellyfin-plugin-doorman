@@ -3,6 +3,13 @@
 All notable changes to this project are documented in this file, following
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions have four parts, as Jellyfin plugins do.
 
+## [Unreleased]
+
+### Fixed
+
+- A blocked version could be downloaded by adding a trailing slash to the `/Download` or `/File` URL.
+- Browsing a library, folder or collection without a recursive query listed hidden items.
+
 ## [0.1.0.0] - 2026-12-16
 
 First release, for Jellyfin 12.4.

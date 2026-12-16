@@ -92,6 +92,13 @@ started=$(tamarind_4k 3)
 curl -sf -o /dev/null -X POST -H "$h" "$JF_URL/UserPlayedItems/$watched?userId=$uid"
 curl -sf -o /dev/null -X POST -H "$h" -H "$json" -d '{"PlaybackPositionTicks":10000000}' "$JF_URL/UserItems/$started/UserData?userId=$uid"
 
+# A collection mixing a 4K-only movie with an allowed one. Items are added separately: given at creation, they
+# may not be linked.
+collection=$(curl -s -H "$h" "$JF_URL/Items?Recursive=true&IncludeItemTypes=BoxSet" |
+    jq -r '[.Items[] | select(.Name == "Mixed bag")][0].Id // empty')
+[[ -n "$collection" ]] || collection=$(curl -sf -X POST -H "$h" "$JF_URL/Collections?name=Mixed%20bag" | jq -r .Id)
+curl -sf -o /dev/null -X POST -H "$h" "$JF_URL/Collections/$collection/Items?ids=$(find_id Sapphire),$(find_path "Daylight (2019)")"
+
 # Add the library, range and tag rules next to the default one.
 plugin=$JF_URL/Plugins/3f6c1d2a-8b4e-4c7a-9e51-6d2b7a9c4e10/Configuration
 curl -s -H "$h" "$plugin" |
@@ -110,6 +117,7 @@ echo "export UHD_ONLY=$(find_id Sapphire)"
 echo "export MIXED=$mixed"
 echo "export MIXED_4K=$(uhd_source "$mixed")"
 echo "export SEARCH=Sapphire"
+echo "export MIXED_COLLECTION=$collection"
 echo "export DV_ONLY=$(find_path "Ember (2022)")"
 echo "export DV_MIXED=$dv_mixed"
 echo "export DV_SOURCE=$dv_source"
