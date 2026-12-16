@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/DjLeChuck/jellyfin-plugin-doorman/main/images/banner.png",
     "versions": [
       {
+        "version": "0.1.2.0",
+        "changelog": "### Fixed\n\n- The content of a playlist listed hidden items, with their details.\n\n### Added\n\n- A warning, on the configuration page and in the log, when a reverse proxy that Jellyfin does not know hides\n  where clients are.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/DjLeChuck/jellyfin-plugin-doorman/releases/download/v0.1.2.0/doorman_0.1.2.0.zip",
+        "checksum": "f7623f01756acad21388023329aecc44",
+        "timestamp": "2026-12-16T21:33:40Z"
+      },
+      {
         "version": "0.1.1.0",
         "changelog": "### Fixed\n\n- A blocked version could be downloaded by adding a trailing slash to the `/Download` or `/File` URL.\n- Browsing a library, folder or collection without a recursive query listed hidden items.\n- Repeating the `parentId` or `mediaSourceId` URL parameter got past the access guard.\n- Requests arriving together before the first index build each built the index again.\n- Items added during a long scan stayed visible until the library stopped changing.\n- A library change could delay the rebuild that applies newly saved rules.\n- When the index could not be built, administrators were locked out too: one signed in from the LAN now gets\n  through, the failure shows on the configuration page, and the build is not retried on every request.\n- A configuration posted with `null` lists no longer breaks the index.\n- `PlaybackInfo` answered 404 when a blocked version was named in the URL instead of falling back.\n- The self-diagnostic now covers the request filters, and reports a check that could not run.",
         "targetAbi": "12.4.0.0",
