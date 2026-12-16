@@ -14,6 +14,7 @@
 
             <h3 data-i18n="status"></h3>
             <div class="dm-status"></div>
+            <div class="dm-loadError" role="alert"></div>
 
             <form class="dm-form">
                 <h3 data-i18n="general"></h3>
@@ -29,6 +30,7 @@
                 <h3 data-i18n="zones"></h3>
                 <p data-i18n="zonesHelp"></p>
                 <div class="dm-zones"></div>
+                <div class="dm-zonesError" role="alert"></div>
                 <button is="emby-button" type="button" class="raised dm-addZone"><span data-i18n="addZone"></span></button>
 
                 <h3 data-i18n="rules"></h3>
@@ -40,7 +42,7 @@
                 </div>
             </form>
 
-            <div style="max-width: 54em">
+            <div class="dm-previewSection" style="max-width: 54em">
                 <h3 data-i18n="preview"></h3>
                 <p data-i18n="previewHelp"></p>
                 <div class="selectContainer">

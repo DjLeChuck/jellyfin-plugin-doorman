@@ -3,6 +3,13 @@
 All notable changes to this project are documented in this file, following
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions have four parts, as Jellyfin plugins do.
 
+## [Unreleased]
+
+### Fixed
+
+- On the configuration page, a server error while loading or saving left the spinner turning or said nothing, and
+  overlapping zone checks could show an outdated result.
+
 ## [0.1.2.0] - 2026-12-16
 
 ### Fixed

@@ -16,7 +16,7 @@ const searchThreshold = 8;
 const strings = {
     en: {
         intro: 'Restrict what clients see and play, depending on where they connect from and who they are. Rules only restrict: they add up.',
-        status: 'Status', loading: 'Loading...', general: 'General',
+        status: 'Status', general: 'General',
         enabledAll: 'Apply the restrictions',
         emptyParents: 'Also hide seasons, series and collections with nothing left to show',
         zones: 'Zones',
@@ -49,6 +49,12 @@ const strings = {
         unknown: 'Unknown', save: 'Save',
         sumOff: 'disabled', sumHides: 'hides {0}', sumFrom: '{0} blocked', sumOnly: 'only {0}', sumExcept: 'except {0}',
         fixZones: 'Fix the zones before saving.',
+        loadFailed: 'The configuration could not be loaded, see the server log. Reload the page to try again.',
+        statusFailed: 'The status could not be loaded, see the server log.',
+        zonesFailed: 'The zones could not be checked, see the server log.',
+        zonesFailedSave: 'Nothing was saved: the zones could not be checked, see the server log.',
+        saveFailed: 'The configuration could not be saved, see the server log.',
+        searchFailed: 'The search failed, see the server log.',
         EmptyName: 'Give the zone a name.',
         ReservedName: '{0} is a built-in zone, choose another name.',
         DuplicateName: 'Another zone is already called {0}.',
@@ -68,7 +74,7 @@ const strings = {
     },
     fr: {
         intro: 'Limite ce que les clients voient et lisent, selon l\u2019endroit d\u2019o\u00f9 ils se connectent et leur utilisateur. Les r\u00e8gles ne font que restreindre : elles s\u2019additionnent.',
-        status: '\u00c9tat', loading: 'Chargement...', general: 'G\u00e9n\u00e9ral',
+        status: '\u00c9tat', general: 'G\u00e9n\u00e9ral',
         enabledAll: 'Appliquer les restrictions',
         emptyParents: 'Masquer aussi les saisons, s\u00e9ries et collections qui n\u2019ont plus rien \u00e0 montrer',
         zones: 'Zones',
@@ -101,6 +107,12 @@ const strings = {
         unknown: 'Inconnu', save: 'Enregistrer',
         sumOff: 'd\u00e9sactiv\u00e9e', sumHides: 'masque {0}', sumFrom: '{0} bloqu\u00e9', sumOnly: 'seulement {0}', sumExcept: 'sauf {0}',
         fixZones: 'Corrigez les zones avant d\u2019enregistrer.',
+        loadFailed: 'La configuration n\u2019a pas pu \u00eatre charg\u00e9e, voir le journal du serveur. Rechargez la page pour r\u00e9essayer.',
+        statusFailed: 'L\u2019\u00e9tat n\u2019a pas pu \u00eatre charg\u00e9, voir le journal du serveur.',
+        zonesFailed: 'Les zones n\u2019ont pas pu \u00eatre v\u00e9rifi\u00e9es, voir le journal du serveur.',
+        zonesFailedSave: 'Rien n\u2019a \u00e9t\u00e9 enregistr\u00e9 : les zones n\u2019ont pas pu \u00eatre v\u00e9rifi\u00e9es, voir le journal du serveur.',
+        saveFailed: 'La configuration n\u2019a pas pu \u00eatre enregistr\u00e9e, voir le journal du serveur.',
+        searchFailed: 'La recherche a \u00e9chou\u00e9, voir le journal du serveur.',
         EmptyName: 'Donnez un nom \u00e0 la zone.',
         ReservedName: '{0} est une zone int\u00e9gr\u00e9e, choisissez un autre nom.',
         DuplicateName: 'Une autre zone s\u2019appelle d\u00e9j\u00e0 {0}.',
@@ -210,6 +222,8 @@ const input = (cls, label, value, type = 'text') => `
 const list = (title, items) => items.length
     ? `<p><b>${escapeHtml(title)}</b></p><ul>${items.map((i) => `<li>${escapeHtml(i)}</li>`).join('')}</ul>`
     : '';
+
+const failure = (key) => `<p style="color: #f44336">${escapeHtml(t(key))}</p>`;
 
 const box = 'border: 1px solid rgba(128, 128, 128, .35); border-radius: .4em';
 
@@ -529,29 +543,49 @@ export default function (view) {
         });
     };
 
-    // Shows what is wrong under each zone, and returns whether saving must wait.
-    const checkZones = async () => {
-        const issues = configuration.Zones.length ? await ApiClient.ajax({
-            type: 'POST',
-            url: ApiClient.getUrl('Doorman/ValidateZones'),
-            data: JSON.stringify(configuration.Zones),
-            contentType: 'application/json',
-            dataType: 'json'
-        }) : [];
+    // Checks may overlap, and their issues point at zones by position: only the latest answer is shown.
+    let zoneCheck = 0;
 
-        view.querySelectorAll('[data-zone]').forEach((element) => {
-            const index = Number(element.dataset.zone);
-            const zone = configuration.Zones[index];
-            const errors = issues.filter((i) => i.Zone === index).map((i) => t(i.Kind, i.Value));
-            const warnings = zone.Subnets.filter((s) => s.endsWith('/0')).map((s) => t('zoneEverything', s));
-            if (!errors.length && !configuration.Rules.some((r) => r.Enabled && r.Zones.includes(zone.Name))) {
-                warnings.push(t('zoneUnused'));
+    // Shows what is wrong under each zone. Returns whether saving must wait, or null if the server could not say.
+    const checkZones = async (zones = configuration.Zones) => {
+        const request = ++zoneCheck;
+        let issues = [];
+        try {
+            if (zones.length) {
+                issues = await ApiClient.ajax({
+                    type: 'POST',
+                    url: ApiClient.getUrl('Doorman/ValidateZones'),
+                    data: JSON.stringify(zones),
+                    contentType: 'application/json',
+                    dataType: 'json'
+                });
+            }
+        } catch (error) {
+            console.error(error);
+            if (request === zoneCheck) {
+                view.querySelectorAll('.dm-zoneIssues').forEach((element) => { element.innerHTML = ''; });
+                find('.dm-zonesError').innerHTML = failure('zonesFailed');
             }
 
-            element.querySelector('.dm-zoneIssues').innerHTML =
-                errors.map((e) => `<p style="color: #f44336">${escapeHtml(e)}</p>`).join('')
-                + warnings.map((w) => `<p style="color: #f0a020">${escapeHtml(w)}</p>`).join('');
-        });
+            return null;
+        }
+
+        if (request === zoneCheck) {
+            find('.dm-zonesError').innerHTML = '';
+            view.querySelectorAll('[data-zone]').forEach((element) => {
+                const index = Number(element.dataset.zone);
+                const zone = configuration.Zones[index];
+                const errors = issues.filter((i) => i.Zone === index).map((i) => t(i.Kind, i.Value));
+                const warnings = zone.Subnets.filter((s) => s.endsWith('/0')).map((s) => t('zoneEverything', s));
+                if (!errors.length && !configuration.Rules.some((r) => r.Enabled && r.Zones.includes(zone.Name))) {
+                    warnings.push(t('zoneUnused'));
+                }
+
+                element.querySelector('.dm-zoneIssues').innerHTML =
+                    errors.map((e) => `<p style="color: #f44336">${escapeHtml(e)}</p>`).join('')
+                    + warnings.map((w) => `<p style="color: #f0a020">${escapeHtml(w)}</p>`).join('');
+            });
+        }
 
         return issues.length > 0;
     };
@@ -572,7 +606,15 @@ export default function (view) {
     };
 
     const loadStatus = async () => {
-        const status = await ApiClient.getJSON(ApiClient.getUrl('Doorman/Status'));
+        let status;
+        try {
+            status = await ApiClient.getJSON(ApiClient.getUrl('Doorman/Status'));
+        } catch (error) {
+            console.error(error);
+            find('.dm-status').innerHTML = failure('statusFailed');
+            return;
+        }
+
         const proxy = status.UndeclaredProxy
             ? `<p style="color: #f0a020">${escapeHtml(t('undeclaredProxy', status.UndeclaredProxy))}</p>`
             : '';
@@ -584,9 +626,14 @@ export default function (view) {
             + (status.Zone ? `<p>${escapeHtml(t('yourZone'))} <b>${escapeHtml(status.Zone)}</b></p>` : '');
     };
 
+    // Without a configuration there is nothing to edit: an empty form must not be offered for saving.
+    const showEditor = (shown) => view.querySelectorAll('.dm-form, .dm-previewSection')
+        .forEach((element) => { element.style.display = shown ? '' : 'none'; });
+
     const load = async () => {
         translate();
         Dashboard.showLoadingMsg();
+        find('.dm-loadError').innerHTML = '';
         try {
             const [config, folders, allUsers, allTags] = await Promise.all([
                 ApiClient.getPluginConfiguration(pluginId),
@@ -616,7 +663,14 @@ export default function (view) {
                 .map((u) => `<option value="${escapeHtml(u.value)}">${escapeHtml(u.label)}</option>`).join('');
             find('.dm-previewResult').innerHTML = '';
             render();
+            showEditor(true);
             await loadStatus();
+        } catch (error) {
+            console.error(error);
+            configuration = undefined;
+            showEditor(false);
+            find('.dm-status').innerHTML = '';
+            find('.dm-loadError').innerHTML = failure('loadFailed');
         } finally {
             Dashboard.hideLoadingMsg();
         }
@@ -705,19 +759,32 @@ export default function (view) {
         }
 
         collect();
-        if (await checkZones()) {
-            Dashboard.alert(t('fixZones'));
-            return;
-        }
-
-        if (wouldHide()) {
-            Dashboard.alert(t('fixRules'));
-            return;
-        }
-
+        const hides = wouldHide();
+        // The fields stay editable while waiting: what is saved must be what has been checked.
+        const checked = JSON.parse(JSON.stringify(configuration));
         Dashboard.showLoadingMsg();
-        const result = await ApiClient.updatePluginConfiguration(pluginId, configuration);
-        Dashboard.processPluginConfigurationUpdateResult(result);
+        try {
+            const invalid = await checkZones(checked.Zones);
+            if (invalid !== false) {
+                Dashboard.alert(t(invalid ? 'fixZones' : 'zonesFailedSave'));
+                return;
+            }
+
+            if (hides) {
+                Dashboard.alert(t('fixRules'));
+                return;
+            }
+
+            const result = await ApiClient.updatePluginConfiguration(pluginId, checked);
+            Dashboard.processPluginConfigurationUpdateResult(result);
+        } catch (error) {
+            console.error(error);
+            Dashboard.alert(t('saveFailed'));
+            return;
+        } finally {
+            Dashboard.hideLoadingMsg();
+        }
+
         render();
         await loadStatus();
     });
@@ -746,8 +813,11 @@ export default function (view) {
                 output.innerHTML = report(preview);
                 showPosters(output);
             }
-        } catch {
-            output.textContent = t('previewFailed');
+        } catch (error) {
+            console.error(error);
+            if (request === latest) {
+                output.innerHTML = failure('previewFailed');
+            }
         }
     });
 
@@ -760,10 +830,17 @@ export default function (view) {
         clearTimeout(pause);
         pause = setTimeout(async () => {
             const request = ++latest;
-            const preview = await fetchPreview(term);
+            let html;
+            try {
+                html = shelves(await fetchPreview(term));
+            } catch (error) {
+                console.error(error);
+                html = failure('searchFailed');
+            }
+
             const container = find('.dm-shelves');
             if (request === latest && container) {
-                container.innerHTML = shelves(preview);
+                container.innerHTML = html;
                 showPosters(container);
             }
         }, 300);

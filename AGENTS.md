@@ -78,6 +78,8 @@ tests/
 - **The configuration page builds HTML from user-controlled names** (users, libraries, rules): escape them. A saved
   id or zone that no longer exists stays listed, so that saving does not silently drop it. Its texts live in the
   `strings` table of `configPage.js`: add every new one in both `en` and `fr`.
+- **Every server call of the configuration page handles its failure** and says so in the page, in `en` and `fr`.
+  Calls that may overlap show only the latest answer, and nothing is saved that the server has not checked.
 - **Configuration uses arrays**: `XmlSerializer` appends to an initialized list and cannot write a dictionary.
 - **`RestrictionIndex` resolves `ILibraryManager` lazily through `IServiceProvider`.** Injecting it directly creates
   a cycle: IItemRepository decorator -> index -> ILibraryManager -> IItemRepository. The tests check this.
