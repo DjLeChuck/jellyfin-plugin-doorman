@@ -12,5 +12,3 @@ category: "General"
 owner: "DjLeChuck"
 artifacts:
 - "Jellyfin.Plugin.Doorman.dll"
-changelog: >
-  Spike.

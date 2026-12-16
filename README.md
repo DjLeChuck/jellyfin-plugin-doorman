@@ -5,9 +5,8 @@
 A Jellyfin 12.4 plugin that restricts what clients can see and play, depending on their network zone
 and user.
 
-> **Status: in development (v0.1.0.0).** Rules can use the resolution, the video range (HDR, Dolby Vision), the
-> library and tags, and nothing is published yet. The
-> plugin is about videos: other media are not handled.
+> **Status: early release (v0.1.0.0).** Rules can use the resolution, the video range (HDR, Dolby Vision), the
+> library and tags. The plugin is about videos: other media are not handled.
 
 ## What it does
 
@@ -110,15 +109,20 @@ Without Nix, install the .NET 10 SDK and run the same commands. The build treats
 
 ## Install
 
-Copy the DLL, `meta.json` and `logo.png` (all from the build output) into the Jellyfin plugin folder, then
-restart the server. Without the last two the plugin works, but has no image in the dashboard.
+The server must run Jellyfin **12.4**.
 
-```sh
-dest=/path/to/jellyfin/data/plugins/Doorman_0.1.0.0
-mkdir -p "$dest"
-out=Jellyfin.Plugin.Doorman/bin/Release/net10.0
-cp "$out/Jellyfin.Plugin.Doorman.dll" "$out/meta.json" "$out/logo.png" "$dest/"
-```
+1. In *Dashboard > Plugins*, manage the repositories and add:
+
+   ```
+   https://raw.githubusercontent.com/DjLeChuck/jellyfin-plugin-doorman/main/manifest.json
+   ```
+
+2. Install *Doorman* from the catalogue.
+3. Restart the server.
+
+To install by hand, extract the archive of a [release](https://github.com/DjLeChuck/jellyfin-plugin-doorman/releases)
+into a `Doorman_<version>` folder of the Jellyfin plugin folder, then restart. The plugin works, but has no image
+in the dashboard: for that, build it and copy the DLL, `meta.json` and `logo.png` from the build output.
 
 Check the logs for:
 
@@ -253,9 +257,16 @@ dotnet test
 - More than ~32 000 hidden items needs the EF Core JSON collection mode, which the plugin enables on the
   Jellyfin database context. If it could not be applied, the self-diagnostic says so.
 
-## Roadmap
+## Release
 
-CI, a `manifest.json` repository and a license.
+1. Set the new version in `build.yaml`, `meta.json` and the csproj, and date its section in
+   [`CHANGELOG.md`](CHANGELOG.md): the release notes and the repository manifest are read from it.
+   `scripts/package.sh` checks that the versions agree and that the section exists.
+2. Merge into `main`, then push the tag `v<version>`.
+
+
+The release workflow builds and tests, publishes the archive on GitHub, and adds the version to `manifest.json`
+on `main`. Pull `main` afterwards.
 
 ## Layout
 
@@ -263,6 +274,11 @@ CI, a `manifest.json` repository and a license.
 Jellyfin.Plugin.Doorman/   the plugin
 images/                    logo, and the 16:9 banner installed as logo.png
   Api/  Configuration/  Diagnostics/  Filters/  Index/  Infrastructure/  Interception/  Policy/  Web/  Zones/
+scripts/                          release archive and repository manifest
 tests/                            unit tests, e2e and local environment scripts
 flake.nix                         dev shell
 ```
+
+## License
+
+[GPL-3.0](LICENSE).

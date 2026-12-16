@@ -25,6 +25,7 @@
               pkgs.python3
               pkgs.curl
               pkgs.jq
+              pkgs.yq-go
               pkgs.jellyfin
               pkgs.jellyfin-ffmpeg
               pkgs.sqlite

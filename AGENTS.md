@@ -12,7 +12,7 @@ Only videos are in scope. The goal is a robust, shareable plugin.
 
 - The project is shell-agnostic: every script is bash (`#!/usr/bin/env bash`, `set -euo pipefail`), so anyone
   can work on it. Use the flake dev shell (`nix develop`, `.envrc` uses `use flake`). It provides
-  `dotnet-sdk_10`, python3, curl, jq, sqlite, jellyfin and jellyfin-ffmpeg.
+  `dotnet-sdk_10`, python3, curl, jq, yq, sqlite, jellyfin and jellyfin-ffmpeg.
 - Do not use `flake-utils` in `flake.nix`. Edit flakes with `nixfmt` and validate with `nixd` and `nix flake check`.
 - Write new scripts in bash, not fish or another shell. Keep them executable and working from any directory.
 
@@ -21,6 +21,7 @@ Only videos are in scope. The goal is a robust, shareable plugin.
 ```sh
 dotnet build -c Release     # the build is the static analysis
 dotnet test                 # xUnit against the real Jellyfin packages
+scripts/package.sh          # dist/doorman_<version>.zip, after checking the versions agree
 ```
 
 There is no `make` target. `TreatWarningsAsErrors`, `AnalysisMode=Recommended` and StyleCop (`.editorconfig`)
@@ -41,11 +42,14 @@ Jellyfin.Plugin.Doorman/
   Zones/           NetworkZoneResolver: which zone is this request from?
   Policy/          RuleSelector (which rules apply), AccessPolicy (what this request may not see)
   Index/           RestrictionIndex + IndexSnapshot, IndexMaintenanceService, RebuildIndexPostScanTask
-  Interception/    decorators of IItemRepository, IItemQueryHelpers, IMediaSourceManager, IUserViewManager
-  Filters/         AccessGuardFilter (MVC resource filter, answers 404)
+  Interception/    decorators of IItemRepository, IItemQueryHelpers, IMediaSourceManager, IUserViewManager,
+                   ITVSeriesManager
+  Filters/         AccessGuardFilter (MVC resource filter, answers 404), SourceFallbackFilter (MVC action filter)
   Infrastructure/  InterceptingProxy (DispatchProxy), ServiceCollectionDecoration, DatabaseOptionsConfiguration,
                    ExpressionReferenceFinder
   Diagnostics/     Log (source-generated), DecorationStatus (self-diagnostic)
+scripts/           package.sh (release archive), update-manifest.sh (plugin repository), changelog.sh
+.github/workflows/ ci.yml, release.yml (on a v<version> tag)
 tests/
   Jellyfin.Plugin.Doorman.Tests/     xUnit + NSubstitute
   local/*.sh, e2e.sh, bench_sqlite.py
@@ -113,6 +117,7 @@ tests/
 - Code, comments, commit messages and docs are in English.
 - Commits follow Conventional Commits (`feat:`, `fix(scope):`, `test:`, `build:`), with a body that explains the why
   when the change is not obvious. Commit only when asked.
+- Record user-visible changes in `CHANGELOG.md`, under the version to be released.
 - Keep `build.yaml`, `meta.json`, the csproj `Version` and `Plugin.cs` (`Id`, `Name`) consistent. The GUID must never change.
 - `Jellyfin.*` package versions (12.4.0) and `targetAbi` track the server version: change them together.
 

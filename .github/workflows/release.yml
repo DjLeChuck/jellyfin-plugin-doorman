@@ -1,0 +1,70 @@
+name: Release
+
+# Push a tag "v<version of build.yaml>": publishes the archive, then lists it in manifest.json on main.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Check the tag
+        run: |
+          version=$(yq -r .version Jellyfin.Plugin.Doorman/build.yaml)
+          if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match version $version of build.yaml"
+            exit 1
+          fi
+
+      - run: dotnet test -c Release
+
+      - name: Package
+        id: package
+        run: echo "archive=$(scripts/package.sh)" >> "$GITHUB_OUTPUT"
+
+      - name: Publish the release
+        env:
+          ARCHIVE: ${{ steps.package.outputs.archive }}
+        run: |
+          scripts/changelog.sh "${GITHUB_REF_NAME#v}" > notes.md
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$ARCHIVE" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "$ARCHIVE" --title "$GITHUB_REF_NAME" --notes-file notes.md
+          fi
+
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          path: main
+
+      # Committed through the API rather than pushed: GitHub then signs the commit, as long as no author is given.
+      - name: List the release in the repository manifest
+        env:
+          ARCHIVE: ${{ steps.package.outputs.archive }}
+        run: |
+          scripts/update-manifest.sh main/manifest.json "$ARCHIVE" \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/$(basename "$ARCHIVE")" \
+            "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/images/banner.png"
+          # The blob being replaced, empty for the first release.
+          sha=$(git -C main rev-parse --verify --quiet HEAD:manifest.json || true)
+          jq -n \
+            --arg message "chore(release): list ${GITHUB_REF_NAME#v} in the plugin manifest" \
+            --arg content "$(base64 -w0 main/manifest.json)" \
+            --arg sha "$sha" \
+            '{message: $message, content: $content, branch: "main"} + (if $sha == "" then {} else {sha: $sha} end)' |
+            gh api --method PUT "repos/$GITHUB_REPOSITORY/contents/manifest.json" --input -
