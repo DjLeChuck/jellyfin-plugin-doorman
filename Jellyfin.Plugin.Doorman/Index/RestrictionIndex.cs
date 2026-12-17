@@ -395,23 +395,13 @@ public sealed class RestrictionIndex : IDisposable
         // These queries carry no User, so the decorators let them through unfiltered.
         var libraryManager = _serviceProvider.GetRequiredService<ILibraryManager>();
         var (libraryFolders, itemLibraries) = BuildLibraries(libraryManager, configuration);
-        var videos = libraryManager.GetItemList(new InternalItemsQuery
-        {
-            MediaTypes = [MediaType.Video],
-            IsFolder = false,
-            IsVirtualItem = false,
-            Recursive = true,
-            // Versions merged by hand (MergeVersions) carry a PrimaryVersionId.
-            IncludeAlternateVersions = true,
-            // Local versions ("Movie - 1080p.mkv" next to "Movie - 2160p.mkv") are linked to their primary through
-            // OwnerId and dropped from general queries unless this is set. Without it the index only sees the 4K
-            // primary and hides a movie that also has a 1080p version.
-            IncludeOwnedItems = true,
-            // Defaults to true: the core would return one row per presentation key. Every version needs its own
-            // row here, as in the core's own queries that want all versions.
-            GroupByPresentationUniqueKey = false,
-            DtoOptions = new DtoOptions(false),
-        }).OfType<Video>()
+        var everyVideo = VersionQuery.EveryVersion();
+        everyVideo.MediaTypes = [MediaType.Video];
+        everyVideo.IsFolder = false;
+        everyVideo.IsVirtualItem = false;
+        everyVideo.Recursive = true;
+        everyVideo.DtoOptions = new DtoOptions(false);
+        var videos = libraryManager.GetItemList(everyVideo).OfType<Video>()
             .Select(VideoFacts.From)
             .Select(v => itemLibraries.TryGetValue(v.Id, out var libraries) ? v with { Libraries = libraries } : v)
             .ToList();
@@ -507,7 +497,7 @@ public sealed class RestrictionIndex : IDisposable
                 if (libraryManager.GetItemById(libraryId) is not CollectionFolder library)
                 {
                     // A stale or mistyped id would silently leave the library open.
-                    Log.ConfigurationProblem(_logger, $"rule '{rule.Name}': unknown library '{libraryId}'");
+                    Log.ConfigurationProblem(_logger, RuleSelector.UnknownLibrary(rule, libraryId));
                     continue;
                 }
 
@@ -519,17 +509,12 @@ public sealed class RestrictionIndex : IDisposable
                     continue;
                 }
 
-                var videoIds = libraryManager.GetItemIds(new InternalItemsQuery
-                {
-                    TopParentIds = library.PhysicalFolderIds,
-                    MediaTypes = [MediaType.Video],
-                    IsFolder = false,
-                    Recursive = true,
-                    // Same reasons as for the main query below: every version counts.
-                    IncludeAlternateVersions = true,
-                    IncludeOwnedItems = true,
-                    GroupByPresentationUniqueKey = false,
-                });
+                var everyVideo = VersionQuery.EveryVersion();
+                everyVideo.TopParentIds = library.PhysicalFolderIds;
+                everyVideo.MediaTypes = [MediaType.Video];
+                everyVideo.IsFolder = false;
+                everyVideo.Recursive = true;
+                var videoIds = libraryManager.GetItemIds(everyVideo);
 
                 // Only a rule with tags looks up the library of a container.
                 IEnumerable<Guid> containerIds = !tagged.Contains(libraryId)

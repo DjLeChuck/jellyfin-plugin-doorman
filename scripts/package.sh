@@ -16,10 +16,8 @@ check() {
         exit 1
     fi
 }
-for property in Version AssemblyVersion FileVersion; do
-    check "$property in the csproj" \
-        "$(sed -n "s:.*<$property>\(.*\)</$property>.*:\1:p" "$project/Jellyfin.Plugin.Doorman.csproj")" "$version"
-done
+# AssemblyVersion and FileVersion follow Version.
+check "Version in the csproj" "$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "$project/Jellyfin.Plugin.Doorman.csproj")" "$version"
 for key in version guid name targetAbi; do
     check "$key in meta.json" "$(jq -r ".$key" "$project/meta.json")" "$(field "$key")"
 done

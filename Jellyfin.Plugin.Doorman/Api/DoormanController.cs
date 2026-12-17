@@ -47,7 +47,7 @@ public class DoormanController : ControllerBase
             .Where(r => r.Enabled)
             .SelectMany(r => r.Libraries
                 .Where(id => _libraryManager.GetItemById(id) is not CollectionFolder)
-                .Select(id => $"rule '{r.Name}': unknown library '{id}'"));
+                .Select(id => RuleSelector.UnknownLibrary(r, id)));
 
         // Resolved first: this very request may be the one that reveals a proxy.
         var zone = _zone.ResolveZone();
@@ -123,19 +123,19 @@ public class DoormanController : ControllerBase
 
     // In one query. It carries no user: nothing is filtered.
     private IReadOnlyList<BaseItem> Items(FrozenSet<Guid> ids)
+    {
         // An empty list of ids would not restrict the query at all.
-        => ids.Count == 0
-            ? []
-            : _libraryManager.GetItemList(new InternalItemsQuery
-            {
-                ItemIds = [.. ids],
+        if (ids.Count == 0)
+        {
+            return [];
+        }
 
-                // Extras and local versions too, as they are counted.
-                IncludeOwnedItems = true,
-                IncludeAlternateVersions = true,
-                GroupByPresentationUniqueKey = false,
-                DtoOptions = new DtoOptions(false),
-            });
+        // Extras and local versions too, as they are counted.
+        var query = VersionQuery.EveryVersion();
+        query.ItemIds = [.. ids];
+        query.DtoOptions = new DtoOptions(false);
+        return _libraryManager.GetItemList(query);
+    }
 
     private static BaseItem[] Matching(IEnumerable<BaseItem> items, string? search)
         => string.IsNullOrWhiteSpace(search)

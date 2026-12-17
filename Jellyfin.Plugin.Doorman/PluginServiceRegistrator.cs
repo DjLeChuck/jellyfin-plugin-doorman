@@ -90,27 +90,21 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
 
     private static void VerifyAbi()
     {
-        foreach (var missing in InterceptingProxy.FindMissingMethods<IItemQueryHelpers>([.. ItemQueryHelpersInterceptor.FilteredMethods]))
-        {
-            DecorationStatus.Report($"IItemQueryHelpers.{missing}", "method not found, Jellyfin ABI changed");
-        }
+        Verify<IItemQueryHelpers>([.. ItemQueryHelpersInterceptor.FilteredMethods]);
+        Verify<IMediaSourceManager>(
+            nameof(IMediaSourceManager.GetStaticMediaSources),
+            nameof(IMediaSourceManager.GetPlaybackMediaSources),
+            nameof(IMediaSourceManager.GetMediaSource));
+        Verify<IUserViewManager>(nameof(IUserViewManager.GetUserViews));
+        Verify<ITVSeriesManager>(nameof(ITVSeriesManager.GetNextUp));
+    }
 
-        foreach (var missing in InterceptingProxy.FindMissingMethods<IMediaSourceManager>(
-                     nameof(IMediaSourceManager.GetStaticMediaSources),
-                     nameof(IMediaSourceManager.GetPlaybackMediaSources),
-                     nameof(IMediaSourceManager.GetMediaSource)))
+    private static void Verify<TService>(params string[] methods)
+        where TService : class
+    {
+        foreach (var missing in InterceptingProxy.FindMissingMethods<TService>(methods))
         {
-            DecorationStatus.Report($"IMediaSourceManager.{missing}", "method not found, Jellyfin ABI changed");
-        }
-
-        foreach (var missing in InterceptingProxy.FindMissingMethods<IUserViewManager>(nameof(IUserViewManager.GetUserViews)))
-        {
-            DecorationStatus.Report($"IUserViewManager.{missing}", "method not found, Jellyfin ABI changed");
-        }
-
-        foreach (var missing in InterceptingProxy.FindMissingMethods<ITVSeriesManager>(nameof(ITVSeriesManager.GetNextUp)))
-        {
-            DecorationStatus.Report($"ITVSeriesManager.{missing}", "method not found, Jellyfin ABI changed");
+            DecorationStatus.Report($"{typeof(TService).Name}.{missing}", "method not found, Jellyfin ABI changed");
         }
     }
 }

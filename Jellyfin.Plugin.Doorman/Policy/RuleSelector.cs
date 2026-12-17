@@ -38,6 +38,13 @@ public static class RuleSelector
         return unknownUser == UnknownUser.AllRules || (rule.UserMode == UserMode.AllExcept && rule.Users.Length == 0);
     }
 
+    // Only the library manager can tell: this problem is not part of Validate.
+    public static string UnknownLibrary(RestrictionRule rule, Guid libraryId)
+    {
+        ArgumentNullException.ThrowIfNull(rule);
+        return $"rule '{rule.Name}': unknown library '{libraryId}'";
+    }
+
     // Configuration mistakes that would silently leave something open.
     public static IReadOnlyList<string> Validate(PluginConfiguration configuration)
     {
